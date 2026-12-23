@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 660" width="1060" height="660" role="img" aria-label="Hand-drawn schematic of the simulated room: a 10.97 by 7.32 metre room with an angled ceiling supply diffuser, a low return grille on the far wall, and a standing occupant whose mouth is a velocity inlet driven by a user-defined function.">
+  <defs>
+    <filter id="rough" x="-6%" y="-6%" width="112%" height="112%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.016" numOctaves="3" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="rougher" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="3" seed="19" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <marker id="ah-dim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0.5 1 L9 5 L0.5 9" fill="none" stroke="#6a7383" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="ah-jet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0.5 1 L9 5 L0.5 9" fill="none" stroke="#2f6fb5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="ah-sneeze" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0.5 1 L9 5 L0.5 9" fill="none" stroke="#b1512f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <style>
+    text { font-family: "Inter", "Segoe UI", system-ui, sans-serif; fill: #2b3444; }
+    .ttl { font-size: 23px; font-weight: 600; }
+    .sub { font-size: 14px; fill: #6a7383; }
+    .lbl { font-size: 15px; font-weight: 600; }
+    .sm  { font-size: 13px; fill: #4b5566; }
+    .dim { font-size: 13px; fill: #6a7383; }
+    .jet { fill: #2f6fb5; font-size: 13.5px; font-weight: 600; }
+    .ink  { fill: none; stroke: #2b3444; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+    .ink2 { fill: none; stroke: #2b3444; stroke-width: 1.4; stroke-linecap: round; }
+    .thin { fill: none; stroke: #6a7383; stroke-width: 1.1; stroke-linecap: round; }
+    .jetline { fill: none; stroke: #2f6fb5; stroke-width: 1.9; stroke-linecap: round; }
+    .snline  { fill: none; stroke: #b1512f; stroke-width: 2.1; stroke-linecap: round; }
+  </style>
+
+  <rect width="1060" height="660" fill="#fcfbf7"/>
+
+  <text class="ttl" x="40" y="48">Simulated room, side view on the mid-plane</text>
+  <text class="sub" x="40" y="72">10.97 m &#215; 7.32 m in plan. Drawn roughly to proportion, not to scale.</text>
+  <path class="ink2" filter="url(#rough)" d="M40 86 L560 88"/>
+
+  <g filter="url(#rough)">
+    <path class="ink" d="M250 170 L880 167 L882 499 L248 502 Z"/>
+    <g class="thin">
+      <path d="M256 500 L276 484"/><path d="M288 500 L308 484"/><path d="M320 500 L340 484"/>
+      <path d="M352 500 L372 484"/><path d="M384 500 L404 484"/><path d="M416 500 L436 484"/>
+      <path d="M448 500 L468 484"/><path d="M480 500 L500 484"/><path d="M512 500 L532 484"/>
+      <path d="M544 500 L564 484"/><path d="M576 500 L596 484"/><path d="M608 500 L628 484"/>
+      <path d="M640 500 L660 484"/><path d="M672 500 L692 484"/><path d="M704 500 L724 484"/>
+      <path d="M736 500 L756 484"/><path d="M768 500 L788 484"/><path d="M800 500 L820 484"/>
+      <path d="M832 500 L852 484"/><path d="M864 500 L880 486"/>
+    </g>
+
+    <path class="ink" d="M462 169 L544 167"/>
+    <path class="ink2" d="M466 168 L474 159 M484 168 L492 159 M502 168 L510 159 M520 167 L528 158 M538 167 L544 160"/>
+
+    <path class="ink" d="M881 418 L881 480"/>
+    <path class="ink2" d="M881 426 L891 422 M881 440 L891 436 M881 454 L891 450 M881 468 L891 464"/>
+
+    <path class="ink" d="M310 282 L352 280 L354 501 L308 501 Z"/>
+    <path class="ink" d="M316 282 L316 318 L350 317"/>
+    <path class="ink" d="M352 306 L368 305 L368 320 L352 321 Z"/>
+  </g>
+
+  <g filter="url(#rough)">
+    <path class="jetline" d="M506 178 C 596 232, 700 308, 824 396" marker-end="url(#ah-jet)"/>
+    <path class="jetline" d="M492 180 C 578 240, 678 318, 792 408" opacity="0.5"/>
+    <path class="jetline" d="M520 178 C 616 226, 720 296, 846 382" opacity="0.5"/>
+    <path class="jetline" d="M840 424 C 862 432, 872 434, 878 436" opacity="0.7" marker-end="url(#ah-jet)"/>
+    <path class="thin" d="M446 184 C 396 190, 346 194, 300 192" marker-end="url(#ah-dim)"/>
+  </g>
+
+  <g filter="url(#rough)">
+    <path class="snline" d="M370 313 C 426 310, 474 312, 522 320" marker-end="url(#ah-sneeze)"/>
+    <path class="snline" d="M370 308 C 422 292, 468 284, 510 282" opacity="0.5"/>
+    <path class="snline" d="M370 318 C 422 332, 468 342, 510 350" opacity="0.5"/>
+    <path class="ink2" d="M400 292 L400 336"/>
+    <circle cx="400" cy="314" r="3.4" fill="#b1512f"/>
+  </g>
+
+  <g filter="url(#rougher)">
+    <path class="thin" stroke-dasharray="7 7" d="M292 250 C 378 232, 468 268, 470 348 C 472 430, 374 470, 302 456"/>
+  </g>
+
+  <g>
+    <path class="ink2" filter="url(#rough)" d="M510 158 L534 118 L586 118"/>
+    <text class="lbl" x="594" y="114">Ceiling supply diffuser</text>
+    <text class="sm"  x="594" y="134">velocity inlet, 1.55 m/s along (0.9, 0, &#8722;0.44), 4 ACH</text>
+
+    <path class="ink2" filter="url(#rough)" d="M368 302 L404 246 L470 246"/>
+    <rect x="470" y="222" width="300" height="50" fill="#fcfbf7"/>
+    <text class="lbl" x="478" y="242">Mouth, velocity inlet from the UDF</text>
+    <text class="sm"  x="478" y="262">23.5 m/s peak at 19 ms, zero after 434 ms</text>
+
+    <path class="ink2" filter="url(#rough)" d="M400 340 L392 378 L432 390"/>
+    <text class="sm" x="440" y="394">validation probe, x/L&#8320; = 2.5 (10.75 cm)</text>
+
+    <path class="ink2" filter="url(#rough)" d="M308 348 L262 360 L242 360"/>
+    <text class="sm" x="236" y="356" text-anchor="end">block manikin</text>
+    <text class="sm" x="236" y="374" text-anchor="end">304 K skin, traps</text>
+    <text class="sm" x="236" y="392" text-anchor="end">droplets on contact</text>
+
+    <path class="ink2" filter="url(#rough)" d="M466 386 L516 428 L566 428"/>
+    <text class="sm" x="574" y="432">near-stagnant pocket, below 0.17 m/s</text>
+    <text class="sm" x="574" y="450">the supply stream never reaches it directly</text>
+
+    <path class="ink2" filter="url(#rough)" d="M893 446 L906 446"/>
+    <text class="sm" x="912" y="442">return grille</text>
+    <text class="sm" x="912" y="460">pressure outlet</text>
+
+    <text class="jet" x="640" y="302" transform="rotate(32 640 302)">background ventilation flow</text>
+  </g>
+
+  <g filter="url(#rough)">
+    <path class="thin" d="M250 528 L880 526" marker-start="url(#ah-dim)" marker-end="url(#ah-dim)"/>
+    <text class="dim" x="565" y="548" text-anchor="middle">10.97 m (36 ft)</text>
+    <path class="thin" d="M284 314 L284 500" marker-start="url(#ah-dim)" marker-end="url(#ah-dim)"/>
+    <text class="dim" x="272" y="407" text-anchor="middle" transform="rotate(-90 272 407)">1.52 m</text>
+  </g>
+
+  <text class="sm" x="40" y="586">The room is 7.32 m deep into the page. The sneeze is released 300 s after the ventilation</text>
+  <text class="sm" x="40" y="606">flow is started, so it enters a room that is already developed and genuinely unsteady.</text>
+
+  <g transform="translate(660, 600)">
+    <path class="snline" d="M0 -5 L32 -5" marker-end="url(#ah-sneeze)"/>
+    <text class="sm" x="40" y="0">sneeze jet</text>
+    <path class="jetline" d="M118 -5 L150 -5" marker-end="url(#ah-jet)"/>
+    <text class="sm" x="158" y="0">ventilation</text>
+    <path class="thin" stroke-dasharray="7 7" d="M242 -5 L274 -5"/>
+    <text class="sm" x="282" y="0">stagnant zone</text>
+  </g>
+</svg>

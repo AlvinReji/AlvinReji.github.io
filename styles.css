@@ -1755,6 +1755,41 @@ body {
     color: var(--text-secondary);
 }
 
+
+/* Solver setup: a two-column spec list */
+.modal-setup {
+    margin: 0;
+    border-top: 1px solid var(--border);
+}
+
+.modal-setup-row {
+    display: grid;
+    grid-template-columns: 170px 1fr;
+    gap: 16px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.modal-setup-row dt {
+    font-weight: 600;
+    font-size: 0.92rem;
+    color: var(--text-primary);
+}
+
+.modal-setup-row dd {
+    margin: 0;
+    font-size: 0.92rem;
+    line-height: 1.55;
+    color: var(--text-secondary);
+}
+
+@media (max-width: 640px) {
+    .modal-setup-row {
+        grid-template-columns: 1fr;
+        gap: 2px;
+    }
+}
+
 /* ===================================
    RESPONSIVE DESIGN
    =================================== */

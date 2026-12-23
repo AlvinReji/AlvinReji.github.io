@@ -191,12 +191,32 @@ const projectData = {
         title: 'Sneeze Dispersion CFD',
         category: 'ME 4565 Computational Fluid Dynamics · Northeastern University',
         date: '2026 · Final Project',
-        overview: 'How far does one sneeze travel in a ventilated room, and where does it end up? I modeled a single sneeze in a 24\u2032 × 36\u2032 room in Ansys Fluent, drove the mouth with a custom C UDF built from measurements of 60 real sneezes, and checked the jet against that experimental data before trusting anything the room-scale results showed.',
+        overview: 'One sneeze, roughly 49,000 droplets, and a ventilation system with about two minutes to clear them out. The mouth is a velocity inlet driven by a compiled C UDF that replays the exact velocity history Han et al. (2021) recorded from real sneezes with PIV: 23.5 m/s reached in 19 ms, over in 434 ms. Fluent tracks every droplet as a Lagrangian parcel while a passive tracer follows the exhaled air on its own, so the visible spray and the invisible cloud can be watched separately. Before trusting any of it, I put a probe where the experimentalists put theirs. That is how I found an under-resolved jet core quietly eating 62% of the peak velocity.',
+        highlights: [
+            'Prescribed the inlet from measured data rather than an assumed profile, implementing the paper\u2019s fitted velocity history through three solver hooks in one compiled C UDF',
+            'Validated the near-field jet against published PIV data: normalized velocity decay within 3% of the measured fit, mouth peak within 1.5% of target',
+            'Diagnosed a 62% peak-velocity deficit at the validation probe as numerical diffusion through an under-resolved jet core, and fixed it with targeted in-solver cell adaption instead of tuning the inlet',
+            'Spanned 1 ms to 125 s in three staged time-step regimes, resolving a 19 ms velocity peak and two minutes of room-scale transport in one continuous run',
+            'Caught a 50% ventilation shortfall from specifying an angled inlet by magnitude rather than by its face-normal component, using the global flux balance as the check',
+            'Resolved a DPM bottleneck of ~15 minutes per time step by tracing it to the random-eddy-lifetime dispersion option, keeping full droplet tracking rather than dropping to a tracer-only model'
+        ],
         stats: [
-            { value: '23.5 m/s', label: 'peak sneeze velocity, taken from measured sneezes' },
-            { value: 'within 3%', label: 'of the measured jet decay at the test probe' },
-            { value: '~49,000', label: 'saliva droplets tracked' },
-            { value: '2 min', label: 'of the room simulated after the sneeze' }
+            { value: '23.5 m/s', label: 'air speed at the mouth, matched to real measured sneezes' },
+            { value: '3%', label: 'gap between the simulated jet and the lab measurements' },
+            { value: '~49,000', label: 'droplets tracked one by one' },
+            { value: '2 min', label: 'of room airflow simulated after the sneeze' }
+        ],
+        setup: [
+            { k: 'Solver', v: 'Pressure-based, transient, bounded second-order implicit' },
+            { k: 'Turbulence', v: 'Realizable k-\u03b5 with buoyancy effects, standard wall functions' },
+            { k: 'Energy', v: 'On \u2014 required for the exhaled-air and body thermal plumes' },
+            { k: 'Species', v: 'Species transport, two-species mixture (air + exhaled-air tracer)' },
+            { k: 'Discrete phase', v: 'Lagrangian DPM, inert saliva parcels (\u03c1 = 1000 kg/m\u00b3), one-way coupled, unsteady tracking' },
+            { k: 'Injection', v: 'Surface injection on the mouth face, Rosin-Rammler 5\u2013300 \u00b5m, DEFINE_DPM_INJECTION_INIT weighting' },
+            { k: 'Turbulent dispersion', v: 'Discrete random walk, random eddy lifetime disabled, implicit tracking scheme' },
+            { k: 'DPM boundaries', v: 'Trap on walls, floor and occupant; escape at the mouth, supply and return' },
+            { k: 'Mesh', v: 'Tetrahedral converted to polyhedra in-solver, region-based cell adaption over the first 60 cm of the jet' },
+            { k: 'UDF hooks', v: 'DEFINE_PROFILE (velocity), DEFINE_PROFILE (tracer), DEFINE_DPM_INJECTION_INIT' }
         ],
         animations: [
             {
@@ -225,6 +245,11 @@ const projectData = {
             }
         ],
         process: [
+            {
+                text: 'Set up the domain: a block manikin with the mouth as a small velocity inlet, a ceiling supply diffuser angled along the ceiling, and a low return grille on the far wall. An earlier layout blew the supply straight down, which pinned the cloud against the occupant and made the result a property of one arbitrary design choice.',
+                image: 'assets/projects/sneeze-room-schematic.svg',
+                caption: 'The modeled room on the mid-plane, with the boundary conditions marked. The dashed region is the low-velocity pocket the occupant stands in, which turned out to drive the late-time behavior more than the sneeze itself did.'
+            },
             {
                 text: 'Took the sneeze from published data instead of guessing it. Han et al. (2021) fit a velocity curve to 60 measured sneezes: a peak at 19 ms and a total length of 434 ms. Droplet sizes and total mass came from two other studies.',
                 image: 'assets/projects/sneeze-fig5_model_inputs.png',
@@ -261,7 +286,7 @@ const projectData = {
         report: {
             href: 'assets/Sneeze_CFD_Technical_Report.pdf',
             title: 'Full technical report',
-            text: 'Setup, UDF, mesh and solver settings, validation, the problems I fixed, and references. 14 pages.'
+            text: 'Setup, UDF, mesh and solver settings, validation, the problems I fixed, shortcomings, and references. 26 pages.'
         },
         acknowledgement: 'Completed as the final project for ME 4565 Computational Fluid Dynamics at Northeastern University. Thanks to Professor Mehdi Abedi for the instruction and guidance throughout the course.'
     },
@@ -802,6 +827,13 @@ function renderModalList(items) {
 }
 
 // Key numbers shown under a project overview.
+// Solver setup block: a compact spec list of the Fluent model configuration.
+function renderSetup(rows) {
+    return `<dl class="modal-setup">
+        ${rows.map(r => `<div class="modal-setup-row"><dt>${r.k}</dt><dd>${r.v}</dd></div>`).join('')}
+    </dl>`;
+}
+
 function renderStats(stats) {
     return `<dl class="modal-stats">
         ${stats.map(st => `<div class="modal-stat"><dt>${st.value}</dt><dd>${st.label}</dd></div>`).join('')}
@@ -896,6 +928,7 @@ function openProjectModal(projectId) {
         </div>
 
         ${project.animations ? section('Animations', renderAnimations(project.animations)) : ''}
+        ${project.setup ? section('Solver Setup', renderSetup(project.setup)) : ''}
         ${section('Technologies Used', tags(project.technologies))}
         ${project.challenges ? section('Key Challenges', renderModalList(project.challenges)) : ''}
         ${project.process ? section(project.animations ? 'How I Built It' : 'Process & Methodology', renderProcessSteps(project.process)) : ''}
