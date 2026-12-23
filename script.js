@@ -187,6 +187,84 @@ filterBtns.forEach(btn => {
 // PROJECT MODALS
 // ===================================
 const projectData = {
+    'sneeze-cfd': {
+        title: 'Sneeze Dispersion CFD',
+        category: 'ME 4565 Computational Fluid Dynamics · Northeastern University',
+        date: '2026 · Final Project',
+        overview: 'How far does one sneeze travel in a ventilated room, and where does it end up? I modeled a single sneeze in a 24\u2032 × 36\u2032 room in Ansys Fluent, drove the mouth with a custom C UDF built from measurements of 60 real sneezes, and checked the jet against that experimental data before trusting anything the room-scale results showed.',
+        stats: [
+            { value: '23.5 m/s', label: 'peak sneeze velocity, taken from measured sneezes' },
+            { value: 'within 3%', label: 'of the measured jet decay at the test probe' },
+            { value: '~49,000', label: 'saliva droplets tracked' },
+            { value: '2 min', label: 'of the room simulated after the sneeze' }
+        ],
+        animations: [
+            {
+                label: 'Close-up',
+                src: 'assets/projects/sneeze_closeup.mp4',
+                poster: 'assets/projects/sneeze_closeup_poster.jpg',
+                caption: 'The first 5 seconds. Droplets are colored by size (5 to 300 µm) and the grey cloud is exhaled air. The large droplets drop out within seconds while the small ones stay in the cloud as it rolls up and rises.'
+            },
+            {
+                label: 'Side view',
+                src: 'assets/projects/sneeze_side_room.mp4',
+                poster: 'assets/projects/sneeze_side_room_poster.jpg',
+                caption: 'The whole room over about two minutes. The cloud rises off the person, gets caught by the ceiling supply jet, and is carried down the length of the room toward the return vent on the right.'
+            },
+            {
+                label: '3D view',
+                src: 'assets/projects/sneeze_isometric.mp4',
+                poster: 'assets/projects/sneeze_isometric_poster.jpg',
+                caption: 'The same event in 3D. The translucent surface marks where exhaled air is present; the points are droplets still in the air.'
+            },
+            {
+                label: 'Breathing height',
+                src: 'assets/projects/sneeze_breathing_zone.mp4',
+                poster: 'assets/projects/sneeze_breathing_zone_poster.jpg',
+                caption: 'Looking down on the room at mouth height (1.52 m). This is the level another person would breathe in, and the exhaled air reaches most of the room within two minutes.'
+            }
+        ],
+        process: [
+            {
+                text: 'Took the sneeze from published data instead of guessing it. Han et al. (2021) fit a velocity curve to 60 measured sneezes: a peak at 19 ms and a total length of 434 ms. Droplet sizes and total mass came from two other studies.',
+                image: 'assets/projects/sneeze-fig5_model_inputs.png',
+                caption: 'Left: the mouth velocity used in the model. Right: the injected droplet sizes, centered near 88 µm.'
+            },
+            {
+                text: 'Wrote a compiled C UDF that drives the mouth velocity, releases a tracer for the exhaled air, and scales each droplet\u2019s launch speed and mass flow to the same curve.'
+            },
+            {
+                text: 'Built the room with a simple block person, an angled ceiling supply at 4 air changes per hour, and a low return vent. Refined the mesh along the first 60 cm of the jet, which is what made the validation work.',
+                images: [
+                    { src: 'assets/projects/sneeze-vectors-side.png', caption: 'Room airflow before the sneeze. The ceiling jet sweeps toward the return on the right while the air around the person stays below 0.2 m/s.' },
+                    { src: 'assets/projects/sneeze-vectors-top.png', caption: 'The same flow at mouth height. The person sits in a still pocket, separated from the main stream by two recirculation loops.' }
+                ]
+            },
+            {
+                text: 'Let the room airflow settle for 300 s, then released the sneeze and ran it in three stages: 1 ms time steps during the sneeze, 5 ms while droplets fell, and 0.1 s for the two minutes of room-scale spread.'
+            },
+            {
+                text: 'Checked the jet at the same point the experiment measured it, 2.5 mouth-lengths out, before reading anything into the room results.',
+                images: [
+                    { src: 'assets/projects/sneeze-fig2_eq6_validation.png', caption: 'Simulated velocity decay (solid) against the curve measured from 60 real sneezes (dashed).' },
+                    { src: 'assets/projects/sneeze-fig3_decay_error.png', caption: 'Error along the decay: mostly within ±5%, with the largest gap (−11%) just after the peak.' }
+                ]
+            }
+        ],
+        results: [
+            'The jet matched the measured decay within 3% over the window where most of the change happens, and the mouth peak landed within 1.5% of its target.',
+            'Droplets sorted by size as expected. The large ones fell out within seconds; the fine ones stayed with the exhaled air and spread the full length of the room. About 87% had landed on a surface or left through the return by the end.',
+            'The person stands in a slow pocket of air (under 0.17 m/s) that the supply jet doesn\u2019t reach directly, so the cloud lingers near them before the ventilation can clear it.',
+            'The droplets don\u2019t evaporate in this model. Real droplets shrink and stay airborne longer, so the airborne amount shown here is a lower bound.'
+        ],
+        technologies: ['Ansys Fluent', 'C (UDFs)', 'Discrete Phase Model', 'Realizable k-ε', 'Species Transport', 'Polyhedral Meshing', 'Python', 'ffmpeg'],
+        report: {
+            href: 'assets/Sneeze_CFD_Technical_Report.pdf',
+            title: 'Full technical report',
+            text: 'Setup, UDF, mesh and solver settings, validation, the problems I fixed, and references. 14 pages.'
+        },
+        acknowledgement: 'Completed as the final project for ME 4565 Computational Fluid Dynamics at Northeastern University. Thanks to Professor Mehdi Abedi for the instruction and guidance throughout the course.'
+    },
     'atlas': {
         title: 'ATLAS – Direction Finding System (IPT-D)',
         category: 'BAE Systems Intern Program · Defense Systems',
@@ -653,19 +731,29 @@ const projectData = {
     }
 };
 
+// Renders the media inside a step figure. A shot with `video: true` becomes an
+// inline, looping, muted clip (plays on tap on mobile); anything else is an image
+// that opens in the lightbox on click.
+function renderShotMedia(shot) {
+    if (shot.video) {
+        return `<video class="step-video" src="${shot.src}" autoplay loop muted playsinline preload="metadata"${shot.poster ? ` poster="${shot.poster}"` : ''}></video>`;
+    }
+    return `<img src="${shot.src}" alt="${shot.caption || ''}" loading="lazy" onclick="openLightbox('${shot.src}')">`;
+}
+
 // Renders a figure (image + caption) for a single step/result item.
 // A single image renders as before; multiple images render as a gallery
 // that stacks vertically on desktop but becomes a swipeable, snap-scrolling
 // carousel on mobile (see .step-gallery CSS and the swipe-dot sync JS below).
 function renderStepFigure(item) {
-    const shots = item.images || (item.image ? [{ src: item.image, caption: item.caption }] : []);
+    const shots = item.images || (item.image ? [{ src: item.image, caption: item.caption, video: item.video, poster: item.poster }] : []);
     if (!shots.length) return '';
 
     if (shots.length === 1) {
         const shot = shots[0];
         return `
         <figure class="step-figure">
-            <img src="${shot.src}" alt="${shot.caption || ''}" loading="lazy" onclick="openLightbox('${shot.src}')">
+            ${renderShotMedia(shot)}
             ${shot.caption ? `<figcaption>${shot.caption}</figcaption>` : ''}
         </figure>`;
     }
@@ -673,7 +761,7 @@ function renderStepFigure(item) {
     const slides = shots.map(shot => `
         <div class="step-gallery-slide">
             <figure class="step-figure">
-                <img src="${shot.src}" alt="${shot.caption || ''}" loading="lazy" onclick="openLightbox('${shot.src}')">
+                ${renderShotMedia(shot)}
                 ${shot.caption ? `<figcaption>${shot.caption}</figcaption>` : ''}
             </figure>
         </div>
@@ -713,6 +801,64 @@ function renderModalList(items) {
     </ul>`;
 }
 
+// Key numbers shown under a project overview.
+function renderStats(stats) {
+    return `<dl class="modal-stats">
+        ${stats.map(st => `<div class="modal-stat"><dt>${st.value}</dt><dd>${st.label}</dd></div>`).join('')}
+    </dl>`;
+}
+
+// One video player with a row of view buttons. Only the selected clip is loaded,
+// so the modal stays light even with several long animations.
+function renderAnimations(anims) {
+    const first = anims[0];
+    return `
+        <div class="anim-viewer" data-anims='${JSON.stringify(anims).replace(/'/g, '&#39;')}'>
+            <div class="anim-tabs" role="tablist" aria-label="Animation views">
+                ${anims.map((a, i) => `<button type="button" role="tab" class="anim-tab${i === 0 ? ' active' : ''}" aria-selected="${i === 0}" data-index="${i}">${a.label}</button>`).join('')}
+            </div>
+            <figure class="anim-figure">
+                <video class="anim-video" src="${first.src}" poster="${first.poster || ''}" autoplay loop muted playsinline controls preload="metadata"></video>
+                <figcaption class="anim-caption">${first.caption}</figcaption>
+            </figure>
+        </div>`;
+}
+
+function setupAnimationViewer(root) {
+    root.querySelectorAll('.anim-viewer').forEach(viewer => {
+        const anims = JSON.parse(viewer.dataset.anims);
+        const video = viewer.querySelector('.anim-video');
+        const caption = viewer.querySelector('.anim-caption');
+        const tabs = viewer.querySelectorAll('.anim-tab');
+        tabs.forEach(tab => tab.addEventListener('click', () => {
+            const a = anims[Number(tab.dataset.index)];
+            tabs.forEach(t => {
+                const on = t === tab;
+                t.classList.toggle('active', on);
+                t.setAttribute('aria-selected', on);
+            });
+            video.poster = a.poster || '';
+            video.src = a.src;
+            caption.textContent = a.caption;
+            video.play().catch(() => {});
+        }));
+    });
+}
+
+// Download block for a project's full write-up.
+function renderReport(report) {
+    return `
+        <div class="modal-section">
+            <a class="modal-report" href="${report.href}" target="_blank" rel="noopener">
+                <span class="modal-report-icon" aria-hidden="true">PDF</span>
+                <span class="modal-report-body">
+                    <strong>${report.title}</strong>
+                    <span>${report.text}</span>
+                </span>
+            </a>
+        </div>`;
+}
+
 function openProjectModal(projectId) {
     const modal = document.getElementById('projectModal');
     const modalBody = document.getElementById('modalBody');
@@ -720,17 +866,26 @@ function openProjectModal(projectId) {
     
     if (!project) return;
     
+    const section = (heading, html) => html ? `
+        <div class="modal-section">
+            <h3>${heading}</h3>
+            ${html}
+        </div>` : '';
+    const tags = list => list && list.length
+        ? `<div class="modal-tags">${list.map(t => `<span class="badge">${t}</span>`).join('')}</div>` : '';
+
     modalBody.innerHTML = `
         <div class="modal-header">
             <span class="modal-category">${project.category}</span>
             <h2 class="modal-title">${project.title}</h2>
             <span class="modal-date">${project.date}</span>
         </div>
-        
+
         <div class="modal-section">
             <h3>Project Overview</h3>
             <p>${project.overview}</p>
             ${project.disclaimer ? `<p class="modal-disclaimer"><strong>Note:</strong> ${project.disclaimer}</p>` : ''}
+            ${project.stats ? renderStats(project.stats) : ''}
             ${project.highlights ? `
             <div class="modal-highlights">
                 <span class="modal-highlights-label">At a Glance</span>
@@ -739,39 +894,24 @@ function openProjectModal(projectId) {
                 </ul>
             </div>` : ''}
         </div>
-        
+
+        ${project.animations ? section('Animations', renderAnimations(project.animations)) : ''}
+        ${section('Technologies Used', tags(project.technologies))}
+        ${project.challenges ? section('Key Challenges', renderModalList(project.challenges)) : ''}
+        ${project.process ? section(project.animations ? 'How I Built It' : 'Process & Methodology', renderProcessSteps(project.process)) : ''}
+        ${project.results ? section(project.animations ? 'What I Found' : 'Results & Impact', renderModalList(project.results)) : ''}
+        ${section('Skills Demonstrated', tags(project.skills))}
+        ${project.report ? renderReport(project.report) : ''}
+        ${project.acknowledgement ? `
         <div class="modal-section">
-            <h3>Technologies Used</h3>
-            <div class="modal-tags">
-                ${project.technologies.map(tech => `<span class="badge">${tech}</span>`).join('')}
-            </div>
-        </div>
-        
-        <div class="modal-section">
-            <h3>Key Challenges</h3>
-            ${renderModalList(project.challenges)}
-        </div>
-        
-        <div class="modal-section">
-            <h3>Process & Methodology</h3>
-            ${renderProcessSteps(project.process)}
-        </div>
-        
-        <div class="modal-section">
-            <h3>Results & Impact</h3>
-            ${renderModalList(project.results)}
-        </div>
-        
-        <div class="modal-section">
-            <h3>Skills Demonstrated</h3>
-            <div class="modal-tags">
-                ${project.skills.map(skill => `<span class="badge">${skill}</span>`).join('')}
-            </div>
-        </div>
+            <p class="modal-acknowledgement">${project.acknowledgement}</p>
+        </div>` : ''}
     `;
-    
+
     modal.classList.add('active');
     document.body.style.overflow = 'hidden';
+
+    setupAnimationViewer(modalBody);
 
     // Sync each swipeable gallery's dots to its scroll position (mobile)
     modalBody.querySelectorAll('.step-gallery-track').forEach(track => {
@@ -787,6 +927,7 @@ function closeProjectModal() {
     const modal = document.getElementById('projectModal');
     modal.classList.remove('active');
     document.body.style.overflow = '';
+    modal.querySelectorAll('video').forEach(v => v.pause());
 }
 
 // Close modal when clicking outside

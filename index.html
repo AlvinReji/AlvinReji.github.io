@@ -501,6 +501,27 @@
             </div>
 
             <div class="projects-grid">
+                <!-- Project: Sneeze CFD -->
+                <div class="project-card" data-category="research" data-animate onclick="openProjectModal('sneeze-cfd')">
+                    <div class="project-image">
+                        <img src="assets/projects/sneeze-hero.jpg" alt="Transient CFD simulation of a sneeze dispersing through a ventilated room" loading="lazy">
+                    </div>
+                    <div class="project-content">
+                        <div class="project-tags">
+                            <span>CFD Simulation</span>
+                            <span>2026</span>
+                        </div>
+                        <h3>Sneeze Dispersion CFD</h3>
+                        <p>Built a transient Ansys Fluent model of a sneeze propagating through a ventilated 24' × 36' room, driving the mouth inlet with a custom C UDF and validating the jet against published particle-image-velocimetry measurements to within 3%.</p>
+                        <button class="view-details-btn" onclick="event.stopPropagation(); openProjectModal('sneeze-cfd')">
+                            View Details
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M5 12h14M12 5l7 7-7 7"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
                 <!-- Project 0: ATLAS -->
                 <div class="project-card" data-category="aerospace-defense" data-animate onclick="openProjectModal('atlas')">
                     <div class="project-image">

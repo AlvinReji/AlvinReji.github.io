@@ -1358,6 +1358,15 @@ body {
     opacity: 0.92;
 }
 
+.step-figure .step-video {
+    width: 100%;
+    max-height: 420px;
+    object-fit: contain;
+    display: block;
+    margin: 0 auto;
+    background: #ffffff;
+}
+
 .step-figure figcaption {
     padding: 12px 18px;
     font-size: 0.88rem;
@@ -1492,6 +1501,17 @@ body {
     line-height: 1.6;
 }
 
+.modal-acknowledgement {
+    padding: 12px 16px;
+    background: var(--bg-tertiary);
+    border-left: 3px solid var(--primary);
+    border-radius: 6px;
+    font-size: 0.9rem;
+    font-style: italic;
+    color: var(--text-secondary);
+    line-height: 1.6;
+}
+
 .modal-disclaimer strong {
     font-style: normal;
     color: var(--text-primary);
@@ -1572,6 +1592,167 @@ body {
     left: 0;
     color: var(--primary);
     font-weight: 700;
+}
+
+
+/* Key numbers under an overview: a plain spec-sheet row */
+.modal-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin: 24px 0 0;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+}
+
+.modal-stat {
+    padding: 16px 16px 16px 0;
+}
+
+.modal-stat + .modal-stat {
+    padding-left: 16px;
+    border-left: 1px solid var(--border);
+}
+
+.modal-stat dt {
+    font-family: var(--font-heading);
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.2;
+}
+
+.modal-stat dd {
+    margin: 4px 0 0;
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: var(--text-secondary);
+}
+
+@media (max-width: 640px) {
+    .modal-stats {
+        grid-template-columns: 1fr 1fr;
+    }
+    .modal-stat:nth-child(3) {
+        padding-left: 0;
+        border-left: none;
+    }
+    .modal-stat:nth-child(n+3) {
+        border-top: 1px solid var(--border);
+    }
+}
+
+/* Tabbed animation player */
+.anim-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.anim-tab {
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.anim-tab:hover {
+    color: var(--text-primary);
+    border-color: var(--text-light);
+}
+
+.anim-tab.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+}
+
+.anim-tab:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.anim-figure {
+    margin: 0;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+}
+
+.anim-video {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1400 / 856;
+    background: #ffffff;
+    object-fit: contain;
+}
+
+.anim-caption {
+    padding: 12px 18px;
+    font-size: 0.9rem;
+    line-height: 1.55;
+    color: var(--text-secondary);
+    border-top: 1px solid var(--border);
+    background: var(--bg-secondary);
+}
+
+/* Download link for a full write-up */
+.modal-report {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 18px 20px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    text-decoration: none;
+    color: inherit;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.modal-report:hover {
+    border-color: var(--primary);
+    background: var(--bg-secondary);
+}
+
+.modal-report:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.modal-report-icon {
+    flex: 0 0 auto;
+    width: 52px;
+    height: 64px;
+    border-radius: 6px;
+    border: 2px solid var(--primary);
+    color: var(--primary);
+    font-weight: 700;
+    font-size: 0.85rem;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 10px;
+}
+
+.modal-report-body strong {
+    display: block;
+    font-family: var(--font-heading);
+    font-size: 1.1rem;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+}
+
+.modal-report-body span {
+    display: block;
+    font-size: 0.92rem;
+    line-height: 1.55;
+    color: var(--text-secondary);
 }
 
 /* ===================================
