@@ -1913,3 +1913,85 @@ body {
     :root { --chopstick-width: 30px; --chopstick-right: 1px; }
     .container, .hero { padding-right: 34px; }
 }
+
+/* Ambient 2D space animation: decorative layer, never covers interaction. */
+#home, #about, #education, #experience, #projects, #contact { position: relative; isolation: isolate; }
+#home > .hero-container, #about > .container, #education > .container,
+#experience > .container, #projects > .container, #contact > .container { position: relative; z-index: 1; }
+.space-background {
+    position: absolute;
+    z-index: 0;
+    pointer-events: none;
+    user-select: none;
+    overflow: hidden;
+    inset: 0;
+    opacity: .70;
+    contain: strict;
+}
+[data-theme="dark"] .space-background { opacity: .76; }
+.space-background canvas {
+    position: absolute;
+    display: block;
+    width: clamp(210px, 25vw, 350px);
+    height: auto;
+    image-rendering: pixelated;
+    filter: none;
+}
+.space-background--orbit canvas { left: max(4px, calc((100% - 1540px) / 2)); top: 22px; }
+.space-background--blackhole canvas { top: 6px; right: max(34px, calc((100% - 1540px) / 2)); width: clamp(270px, 33vw, 460px); }
+.space-background--rover canvas { top: 6px; left: max(12px, calc((100% - 1540px) / 2)); width: clamp(235px, 27vw, 385px); }
+.space-background--satellite canvas { top: 10px; right: max(34px, calc((100% - 1540px) / 2)); }
+.space-background--moon canvas { bottom: 12px; left: max(8px, calc((100% - 1540px) / 2)); width: clamp(200px, 26vw, 365px); }
+@media (max-width: 1100px) {
+    .space-background:not(.space-background--meteor) canvas { width: clamp(135px, 24vw, 245px); }
+    .space-background { opacity: .57; }
+    [data-theme="dark"] .space-background { opacity: .63; }
+}
+@media (max-width: 768px) {
+    .space-background:not(.space-background--meteor) canvas { width: clamp(108px, 23vw, 166px); top: 10px; bottom: auto; }
+    .space-background--moon canvas { top: auto !important; bottom: 8px !important; }
+    .space-background { opacity: .36; }
+    [data-theme="dark"] .space-background { opacity: .43; }
+}
+@media (max-width: 420px) {
+    .space-background:not(.space-background--meteor) canvas { width: 100px; }
+    .space-background--blackhole canvas, .space-background--satellite canvas { right: 25px; }
+}
+
+@media (max-width: 1100px) and (min-width: 769px) {
+    .space-background--blackhole canvas { width: clamp(210px, 29vw, 320px); }
+}
+
+/* Approved cinematic lensing art is intentionally smooth. */
+.space-background--blackhole canvas { image-rendering: auto; }
+
+
+/* Approved Earth and comet scene: full hero, soft scrim behind the introduction. */
+.space-background--meteor { opacity: 1; }
+[data-theme="dark"] .space-background--meteor { opacity: 1; }
+.space-background--meteor canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    image-rendering: auto;
+    opacity: .67;
+}
+[data-theme="dark"] .space-background--meteor canvas { opacity: .76; }
+.space-background--meteor::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(90deg, rgba(248,250,252,.78), rgba(248,250,252,.64) 28%, rgba(240,248,255,.18) 56%, rgba(240,248,255,.02) 100%);
+}
+[data-theme="dark"] .space-background--meteor::after {
+    background: linear-gradient(90deg, rgba(11,18,32,.81), rgba(11,18,32,.62) 29%, rgba(11,18,32,.14) 57%, rgba(11,18,32,.01) 100%);
+}
+@media (max-width: 768px) {
+    .space-background--meteor canvas { opacity: .42; object-position: 65% center; }
+    [data-theme="dark"] .space-background--meteor canvas { opacity: .54; }
+    .space-background--meteor::after { background: linear-gradient(180deg, transparent, rgba(248,250,252,.75) 68%); }
+    [data-theme="dark"] .space-background--meteor::after { background: linear-gradient(180deg, transparent, rgba(11,18,32,.76) 68%); }
+}

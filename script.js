@@ -42,23 +42,24 @@ if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
 // ===================================
 (function() {
     const toggle = document.getElementById('themeToggle');
-    const stored = localStorage.getItem('theme');
-    const initial = stored || 'light';
-
-    if (initial === 'dark') {
-        document.documentElement.setAttribute('data-theme', 'dark');
-    }
-
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    let stored = null;
+    try { stored = localStorage.getItem('theme'); } catch (_) {}
+    const apply = theme => {
+        const dark = theme === 'dark';
+        if (dark) document.documentElement.dataset.theme = 'dark';
+        else document.documentElement.removeAttribute('data-theme');
+        toggle.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+        toggle.setAttribute('aria-pressed', String(dark));
+    };
+    apply(stored === 'dark' || stored === 'light' ? stored : media.matches ? 'dark' : 'light');
     toggle.addEventListener('click', () => {
-        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-        if (isDark) {
-            document.documentElement.removeAttribute('data-theme');
-            localStorage.setItem('theme', 'light');
-        } else {
-            document.documentElement.setAttribute('data-theme', 'dark');
-            localStorage.setItem('theme', 'dark');
-        }
+        stored = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        try { localStorage.setItem('theme', stored); } catch (_) {}
+        apply(stored);
     });
+    const followSystem = e => { if (!stored) apply(e.matches ? 'dark' : 'light'); };
+    if (media.addEventListener) media.addEventListener('change', followSystem);
 })();
 
 // ===================================
