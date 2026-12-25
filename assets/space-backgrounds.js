@@ -412,13 +412,14 @@
     return {section,canvas,ctx,draw,visible:false,time:name==='meteor'?5.8:name==='rover'?3:1.2,last:0};
   }).filter(Boolean);
   const media=matchMedia('(prefers-reduced-motion: reduce)');
+  const compact=matchMedia('(max-width: 900px)');
   let pending=0,lastFrame=0;
   const theme=()=>document.documentElement.dataset.theme==='dark'?palette.dark:palette.light;
   function render(s){s.ctx.clearRect(0,0,s.canvas.width,s.canvas.height);s.draw(s.ctx,theme(),s.time);}
   function tick(now){
     pending=0;
     if(document.hidden||media.matches)return;
-    if(now-lastFrame>=40){
+    if(now-lastFrame>=(compact.matches?67:40)){
       const dt=Math.min(.1, (now-(lastFrame||now))/1000);
       sceneList.forEach(s=>{if(s.visible){s.time+=dt;render(s);}});
       lastFrame=now;

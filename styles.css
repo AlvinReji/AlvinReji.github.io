@@ -1995,3 +1995,125 @@ body {
     .space-background--meteor::after { background: linear-gradient(180deg, transparent, rgba(248,250,252,.75) 68%); }
     [data-theme="dark"] .space-background--meteor::after { background: linear-gradient(180deg, transparent, rgba(11,18,32,.76) 68%); }
 }
+
+/* Mobile and tablet refinement — original desktop design retained. */
+.nav-toggle { border: 0; background: transparent; color: var(--text-primary); }
+.image-wrapper picture { display: block; width: 100%; height: 100%; }
+html.project-open { overflow: hidden; }
+@media (max-width: 900px) {
+    :root { --section-padding: 64px 0; --chopstick-top: 70px; --chopstick-width: 26px; }
+    html { scroll-padding-top: 76px; }
+    .nav-container {
+        min-height: 64px; padding: 8px max(18px, env(safe-area-inset-right)) 8px max(18px, env(safe-area-inset-left));
+        gap: 10px;
+    }
+    .nav-logo { margin-right: auto; }
+    .nav-logo a { font-size: 1.3rem; }
+    .nav-toggle, .theme-toggle { width: 44px; height: 44px; flex: 0 0 44px; margin: 0; }
+    .nav-toggle {
+        display: flex; align-items: center; justify-content: center;
+        gap: 5px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-tertiary);
+    }
+    .nav-toggle span { width: 20px; }
+    .nav-toggle[aria-expanded="true"] span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+    .nav-toggle[aria-expanded="true"] span:nth-child(2) { opacity: 0; }
+    .nav-toggle[aria-expanded="true"] span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+    .nav-menu {
+        position: absolute; top: 100%; left: 0; right: 0; width: 100%;
+        display: none; flex-direction: column; align-items: stretch; gap: 4px;
+        padding: 10px 18px 18px; background: var(--card-bg); border-top: 1px solid var(--border);
+        max-height: calc(100dvh - 64px); overflow-y: auto; overscroll-behavior: contain;
+        box-shadow: var(--shadow-lg);
+    }
+    .nav-menu.active { display: flex; }
+    .nav-link { display: flex; align-items: center; min-height: 46px; padding: 8px 14px; border-radius: 9px; }
+    .nav-link.active { background: var(--bg-tertiary); }
+    .nav-link::after { display: none; }
+    .container, .hero { padding-left: 30px; padding-right: 30px; }
+    .hero { min-height: 0; padding-top: 92px; padding-bottom: 52px; }
+    .hero-container { width: 100%; max-width: 660px; grid-template-columns: minmax(0,1fr); gap: 24px; text-align: center; }
+    .hero-image { order: -1; min-width: 0; }
+    .image-wrapper { width: clamp(170px, 47vw, 272px); max-width: 100%; height: auto; aspect-ratio: 1; }
+    .floating-card { display: none; }
+    .hero-label { font-size: .78rem; padding: 6px 12px; margin-bottom: 12px; }
+    .hero-title { font-size: clamp(2.05rem, 6.6vw, 3.3rem); line-height: 1.1; margin-bottom: 14px; }
+    .hero-description { max-width: 580px; margin: 0 auto 22px; font-size: 1rem; line-height: 1.65; }
+    .hero-buttons { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); max-width: 500px; margin: auto; gap: 10px; }
+    .hero-buttons .btn { min-width: 0; min-height: 48px; padding: 10px 8px; font-size: .91rem; line-height: 1.25; }
+    .hero-buttons .btn-download { grid-column: 1 / -1; }
+    .section-header { margin-bottom: 30px; }
+    .section-title { font-size: clamp(1.85rem, 5vw, 2.6rem); }
+    .section-description, .about-text p { font-size: 1rem; line-height: 1.65; }
+    .about-text .lead-text { font-size: 1.12rem; }
+    .skills-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,250px),1fr)); gap: 24px; margin-top: 30px; }
+    .skill-tags span { padding: 7px 10px; }
+    .experience-grid, .projects-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,310px),1fr)); gap: 16px; }
+    .experience-card, .project-card, .timeline-content, .contact-content > *, .contact-details { min-width: 0; overflow-wrap: anywhere; }
+    .experience-card, .timeline-content { padding: 18px; }
+    .experience-card h3, .timeline-content h3, .project-content h3 { font-size: 1.2rem; line-height: 1.35; }
+    .timeline-item { padding-left: 18px; margin-bottom: 24px; }
+    .timeline-content h4 { font-size: 1rem; }
+    .timeline-dot { width: 10px; height: 10px; left: -4px; top: 14px; }
+    .project-image { height: auto; aspect-ratio: 16 / 10; }
+    .project-content { padding: 18px; }
+    .project-tags { flex-wrap: wrap; }
+    .projects-filter { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-bottom: 24px; }
+    .filter-btn { min-height: 44px; padding: 8px 9px; font-size: .82rem; line-height: 1.3; border-radius: 12px; }
+    .filter-btn:first-child { grid-column: 1 / -1; }
+    .view-details-btn, .anim-tab { min-height: 44px; }
+    .contact-content { grid-template-columns: minmax(0,1fr); gap: 30px; }
+    .contact-info { gap: 12px; }
+    .contact-item { padding: 14px; gap: 12px; }
+    .contact-icon { width: 40px; height: 40px; }
+    .form-group input, .form-group textarea { font-size: 16px; min-width: 0; }
+    .footer { padding: 24px 30px; font-size: .88rem; }
+    /* Keep the approved space scenes, but keep text front and centre. */
+    .space-background:not(.space-background--meteor) { opacity: .28; }
+    [data-theme="dark"] .space-background:not(.space-background--meteor) { opacity: .37; }
+    .space-background--meteor::after { background: linear-gradient(180deg, transparent, rgba(248,250,252,.87) 58%); }
+    [data-theme="dark"] .space-background--meteor::after { background: linear-gradient(180deg, transparent, rgba(11,18,32,.86) 58%); }
+    /* Content is immediately visible, even on fast scrolling and older phones. */
+    [data-animate], .section-title { animation: none; opacity: 1; transform: none; }
+    .section-header .section-title { opacity: 1; transform: none; }
+    .modal { padding: 0; overscroll-behavior: contain; }
+    .modal.active { align-items: flex-end; }
+    .modal-content {
+        max-width: 760px; max-height: 94vh; max-height: 94dvh; width: 100%;
+        padding: 10px max(20px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+        border-radius: 20px 20px 0 0; overscroll-behavior: contain; overflow-wrap: anywhere;
+    }
+    .modal-drag-handle { display: block; width: 55px; height: 22px; margin: 0 auto; background: transparent; position: relative; touch-action: none; }
+    .modal-drag-handle::before { content:""; position:absolute; top:8px; left:7px; right:7px; height:4px; border-radius:3px; background:var(--text-light); }
+    .modal-close { position: sticky; top: 4px; float: right; z-index: 5; width: 44px; height: 44px; margin: 0 0 5px 12px; box-shadow: var(--shadow); }
+    .modal-title { font-size: 1.65rem; line-height: 1.22; }
+    .modal-category { font-size: .76rem; }
+    .modal-section { margin-bottom: 24px; }
+    .modal-header { margin-bottom: 22px; }
+    .modal-section h3 { font-size: 1.15rem; }
+    .process-step { padding-left: 35px; }
+    .process-step::before { width: 26px; height: 26px; }
+    .modal-stat { min-width: 0; }
+    .step-gallery-slide, .step-figure { min-width: 0; }
+    .step-figure figcaption, .anim-caption { padding: 10px 12px; }
+    .lightbox { padding: 60px 12px 20px; }
+    .lightbox-close { top: 10px; right: 12px; }
+}
+@media (max-width: 420px) {
+    :root { --chopstick-width: 21px; }
+    .container, .hero { padding-left: 24px; padding-right: 24px; }
+    .experience-grid, .projects-grid, .skills-grid { grid-template-columns: minmax(0,1fr); }
+    .hero-buttons .btn { font-size: .85rem; }
+    .contact-item { padding: 12px; gap: 9px; }
+    .modal-content { padding-left: 15px; padding-right: 15px; }
+}
+@media (hover: none) and (pointer: coarse) {
+    .btn:hover, .experience-card:hover, .project-card:hover, .timeline-content:hover, .theme-toggle:hover, .modal-close:hover { transform: none; }
+    .project-card:hover .project-image img { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (max-width: 900px) {
+    .section-header .draw-line { transform: scaleX(1); }
+    :root:not([data-theme="dark"]) { --primary: #2563eb; --primary-dark: #1d4ed8; --text-light: #64748b; }
+    .experience-header { gap: 12px; }
+    .contact-details a { display: inline-block; padding: 4px 0; }
+}

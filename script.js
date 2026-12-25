@@ -20,7 +20,7 @@
 // ===================================
 // MAGNETIC BUTTONS
 // ===================================
-if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+if (window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches) {
     document.querySelectorAll('.btn-primary').forEach(btn => {
         btn.addEventListener('mousemove', (e) => {
             const rect = btn.getBoundingClientRect();
@@ -70,16 +70,31 @@ const navToggle = document.getElementById('navToggle');
 const navMenu = document.getElementById('navMenu');
 const navLinks = document.querySelectorAll('.nav-link');
 
-// Mobile menu toggle
-navToggle.addEventListener('click', () => {
-    navMenu.classList.toggle('active');
+// Mobile navigation: accessible, compact and easy to dismiss.
+const mobileNav = matchMedia('(max-width: 900px)');
+const themeControl = document.getElementById('themeToggle');
+function setMenu(open) {
+    navMenu.classList.toggle('active', open);
+    navToggle.setAttribute('aria-expanded', String(open));
+    navToggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+}
+function layoutNavigation() {
+    setMenu(false);
+    if (mobileNav.matches) navToggle.before(themeControl);
+    else navMenu.append(themeControl);
+}
+layoutNavigation();
+mobileNav.addEventListener('change', layoutNavigation);
+navToggle.addEventListener('click', () => setMenu(!navMenu.classList.contains('active')));
+navLinks.forEach(link => link.addEventListener('click', () => setMenu(false)));
+document.addEventListener('pointerdown', e => {
+    if (!navbar.contains(e.target)) setMenu(false);
 });
-
-// Close mobile menu when clicking a link
-navLinks.forEach(link => {
-    link.addEventListener('click', () => {
-        navMenu.classList.remove('active');
-    });
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && navMenu.classList.contains('active')) {
+        setMenu(false);
+        navToggle.focus();
+    }
 });
 
 // Active nav link on scroll
@@ -158,25 +173,36 @@ const filterBtns = document.querySelectorAll('.filter-btn');
 const projectCards = document.querySelectorAll('.project-card');
 
 filterBtns.forEach(btn => {
+    btn.setAttribute('aria-pressed', String(btn.classList.contains('active')));
     btn.addEventListener('click', () => {
         const filter = btn.getAttribute('data-filter');
         
         // Update active button
-        filterBtns.forEach(b => b.classList.remove('active'));
+        filterBtns.forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
         btn.classList.add('active');
+        btn.setAttribute('aria-pressed', 'true');
         
         // Filter projects
         projectCards.forEach(card => {
             const categories = card.getAttribute('data-category');
+            if (mobileNav.matches) {
+                clearTimeout(card.filterTimeout);
+                const show = filter === 'all' || categories.includes(filter);
+                card.style.display = show ? 'block' : 'none';
+                card.classList.toggle('visible', show);
+                return;
+            }
             
             if (filter === 'all' || categories.includes(filter)) {
+                clearTimeout(card.filterTimeout);
                 card.style.display = 'block';
-                setTimeout(() => {
+                card.filterTimeout = setTimeout(() => {
                     card.classList.add('visible');
                 }, 10);
             } else {
+                clearTimeout(card.filterTimeout);
                 card.classList.remove('visible');
-                setTimeout(() => {
+                card.filterTimeout = setTimeout(() => {
                     card.style.display = 'none';
                 }, 300);
             }
@@ -762,7 +788,7 @@ const projectData = {
 // that opens in the lightbox on click.
 function renderShotMedia(shot) {
     if (shot.video) {
-        return `<video class="step-video" src="${shot.src}" autoplay loop muted playsinline preload="metadata"${shot.poster ? ` poster="${shot.poster}"` : ''}></video>`;
+        return `<video class="step-video" src="${shot.src}" ${mobileNav.matches ? 'controls' : 'autoplay'} loop muted playsinline preload="${mobileNav.matches ? 'none' : 'metadata'}"${shot.poster ? ` poster="${shot.poster}"` : ''}></video>`;
     }
     return `<img src="${shot.src}" alt="${shot.caption || ''}" loading="lazy" onclick="openLightbox('${shot.src}')">`;
 }
@@ -851,7 +877,7 @@ function renderAnimations(anims) {
                 ${anims.map((a, i) => `<button type="button" role="tab" class="anim-tab${i === 0 ? ' active' : ''}" aria-selected="${i === 0}" data-index="${i}">${a.label}</button>`).join('')}
             </div>
             <figure class="anim-figure">
-                <video class="anim-video" src="${first.src}" poster="${first.poster || ''}" autoplay loop muted playsinline controls preload="metadata"></video>
+                <video class="anim-video" src="${first.src}" poster="${first.poster || ''}" ${mobileNav.matches ? '' : 'autoplay'} loop muted playsinline controls preload="${mobileNav.matches ? 'none' : 'metadata'}"></video>
                 <figcaption class="anim-caption">${first.caption}</figcaption>
             </figure>
         </div>`;
@@ -892,6 +918,7 @@ function renderReport(report) {
         </div>`;
 }
 
+let modalPreviousFocus;
 function openProjectModal(projectId) {
     const modal = document.getElementById('projectModal');
     const modalBody = document.getElementById('modalBody');
@@ -910,7 +937,7 @@ function openProjectModal(projectId) {
     modalBody.innerHTML = `
         <div class="modal-header">
             <span class="modal-category">${project.category}</span>
-            <h2 class="modal-title">${project.title}</h2>
+            <h2 class="modal-title" id="projectModalTitle">${project.title}</h2>
             <span class="modal-date">${project.date}</span>
         </div>
 
@@ -942,8 +969,12 @@ function openProjectModal(projectId) {
         </div>` : ''}
     `;
 
+    modalPreviousFocus = document.activeElement;
     modal.classList.add('active');
     document.body.style.overflow = 'hidden';
+    document.documentElement.classList.add('project-open');
+    modal.querySelector('.modal-content').scrollTop = 0;
+    modal.querySelector('.modal-close').focus({preventScroll: true});
 
     setupAnimationViewer(modalBody);
 
@@ -959,8 +990,11 @@ function openProjectModal(projectId) {
 
 function closeProjectModal() {
     const modal = document.getElementById('projectModal');
+    if (!modal.classList.contains('active')) return;
     modal.classList.remove('active');
     document.body.style.overflow = '';
+    document.documentElement.classList.remove('project-open');
+    modalPreviousFocus?.focus({preventScroll: true});
     modal.querySelectorAll('video').forEach(v => v.pause());
 }
 
@@ -983,7 +1017,7 @@ document.getElementById('projectModal').addEventListener('click', (e) => {
     let dragging = false;
 
     modalContent.addEventListener('touchstart', (e) => {
-        if (modalContent.scrollTop > 0) return;
+        if (modalContent.scrollTop > 0 || !e.target.closest('.modal-drag-handle')) return;
         startY = e.touches[0].clientY;
         currentY = startY;
         dragging = true;
@@ -1000,6 +1034,12 @@ document.getElementById('projectModal').addEventListener('click', (e) => {
         }
     }, { passive: true });
 
+    modalContent.addEventListener('touchcancel', () => {
+        dragging = false;
+        modalContent.style.transform = '';
+        modalContent.style.opacity = '';
+        modalContent.style.transition = '';
+    });
     modalContent.addEventListener('touchend', () => {
         if (!dragging) return;
         dragging = false;
@@ -1039,8 +1079,8 @@ document.getElementById('lightbox').addEventListener('click', (e) => {
 // Close modal / lightbox with Escape key
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-        closeLightbox();
-        closeProjectModal();
+        if (document.getElementById('lightbox').classList.contains('active')) closeLightbox();
+        else closeProjectModal();
     }
 });
 
@@ -1109,7 +1149,7 @@ document.querySelectorAll('a[href^="#"]').forEach(anchor => {
         const target = document.querySelector(href);
         if (target) {
             target.scrollIntoView({
-                behavior: 'smooth',
+                behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
                 block: 'start'
             });
         }

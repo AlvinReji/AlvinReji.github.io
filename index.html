@@ -62,11 +62,11 @@
                     </svg>
                 </button>
             </div>
-            <div class="nav-toggle" id="navToggle">
+            <button type="button" class="nav-toggle" id="navToggle" aria-label="Open navigation" aria-controls="navMenu" aria-expanded="false">
                 <span></span>
                 <span></span>
                 <span></span>
-            </div>
+            </button>
         </div>
     </nav>
 
@@ -98,7 +98,10 @@
             </div>
             <div class="hero-image">
                 <div class="image-wrapper">
-                    <img src="assets/alvin-profile.JPG" alt="Alvin Reji">
+                    <picture>
+                        <source media="(max-width: 900px)" srcset="assets/alvin-profile-mobile.webp">
+                        <img src="assets/alvin-profile.JPG" alt="Alvin Reji" decoding="async" fetchpriority="high">
+                    </picture>
                     <div class="image-gradient"></div>
                 </div>
                 <div class="floating-card card-1">
@@ -499,7 +502,7 @@
                 <!-- Project: Sneeze CFD -->
                 <div class="project-card" data-category="research" data-animate onclick="openProjectModal('sneeze-cfd')">
                     <div class="project-image">
-                        <img src="assets/projects/sneeze-hero.jpg" alt="Transient CFD simulation of a sneeze dispersing through a ventilated room" loading="lazy">
+                        <img src="assets/projects/sneeze-hero.jpg" alt="Transient CFD simulation of a sneeze dispersing through a ventilated room" loading="lazy" decoding="async">
                     </div>
                     <div class="project-content">
                         <div class="project-tags">
@@ -521,7 +524,7 @@
                 <!-- Project 0: ATLAS -->
                 <div class="project-card" data-category="aerospace-defense" data-animate onclick="openProjectModal('atlas')">
                     <div class="project-image">
-                        <img src="assets/projects/atlas-1.jpg" alt="ATLAS Direction Finding System" loading="lazy">
+                        <img src="assets/projects/atlas-1.jpg" alt="ATLAS Direction Finding System" loading="lazy" decoding="async">
                     </div>
                     <div class="project-content">
                         <div class="project-tags">
@@ -542,7 +545,7 @@
                 <!-- Project: Mini Trash Compactor -->
                 <div class="project-card" data-category="mechanical" data-animate onclick="openProjectModal('trash-compactor')">
                     <div class="project-image">
-                        <img src="assets/projects/compactor-4-cad-motor.jpg" alt="Mini Trash Compactor CAD Assembly" loading="lazy">
+                        <img src="assets/projects/compactor-4-cad-motor.jpg" alt="Mini Trash Compactor CAD Assembly" loading="lazy" decoding="async">
                     </div>
                     <div class="project-content">
                         <div class="project-tags">
@@ -563,7 +566,7 @@
                 <!-- Project 0.5: Heated Jacket -->
                 <div class="project-card" data-category="electronics-robotics" data-animate onclick="openProjectModal('heated-jacket')">
                     <div class="project-image">
-                        <img src="assets/projects/jacket-2.jpg" alt="Automated Heated Jacket" loading="lazy">
+                        <img src="assets/projects/jacket-2.jpg" alt="Automated Heated Jacket" loading="lazy" decoding="async">
                     </div>
                     <div class="project-content">
                         <div class="project-tags">
@@ -584,7 +587,7 @@
                 <!-- Project 1: CubeSAT -->
                 <div class="project-card" data-category="aerospace-defense" data-animate onclick="openProjectModal('cubesat')">
                     <div class="project-image">
-                        <img src="assets/projects/cubesat-1.jpg" alt="CubeSAT Camera Bracket" loading="lazy">
+                        <img src="assets/projects/cubesat-1.jpg" alt="CubeSAT Camera Bracket" loading="lazy" decoding="async">
                     </div>
                     <div class="project-content">
                         <div class="project-tags">
@@ -605,7 +608,7 @@
                 <!-- Project 2: Flight Computer -->
                 <div class="project-card" data-category="aerospace-defense" data-animate onclick="openProjectModal('flight-computer')">
                     <div class="project-image">
-                        <img src="assets/projects/avionics-3.jpg" alt="Avionics Flight Computer" loading="lazy">
+                        <img src="assets/projects/avionics-3.jpg" alt="Avionics Flight Computer" loading="lazy" decoding="async">
                     </div>
                     <div class="project-content">
                         <div class="project-tags">
@@ -626,7 +629,7 @@
                 <!-- Project 3: GN&C -->
                 <div class="project-card" data-category="aerospace-defense" data-animate onclick="openProjectModal('gnc')">
                     <div class="project-image">
-                        <img src="assets/projects/gnc-2.jpg" alt="Guidance, Navigation & Control Satellite Simulation" loading="lazy">
+                        <img src="assets/projects/gnc-2.jpg" alt="Guidance, Navigation & Control Satellite Simulation" loading="lazy" decoding="async">
                     </div>
                     <div class="project-content">
                         <div class="project-tags">
@@ -647,7 +650,7 @@
                 <!-- Project 4: Horse Tracking -->
                 <div class="project-card" data-category="electronics-robotics" data-animate onclick="openProjectModal('horse-tracking')">
                     <div class="project-image">
-                        <img src="assets/projects/horse-3.jpg" alt="Horse Racing Real-Time Tracking Collar" loading="lazy">
+                        <img src="assets/projects/horse-3.jpg" alt="Horse Racing Real-Time Tracking Collar" loading="lazy" decoding="async">
                     </div>
                     <div class="project-content">
                         <div class="project-tags">
@@ -668,7 +671,7 @@
                 <!-- Project 5: NASA TechRise -->
                 <div class="project-card" data-category="research" data-animate onclick="openProjectModal('nasa-techrise')">
                     <div class="project-image">
-                        <img src="assets/projects/techrise-3.jpg" alt="NASA TechRise High Altitude Balloon" loading="lazy">
+                        <img src="assets/projects/techrise-3.jpg" alt="NASA TechRise High Altitude Balloon" loading="lazy" decoding="async">
                     </div>
                     <div class="project-content">
                         <div class="project-tags">
@@ -689,7 +692,7 @@
                 <!-- Project 6: Materials Research -->
                 <div class="project-card" data-category="research" data-animate onclick="openProjectModal('materials-research')">
                     <div class="project-image">
-                        <img src="assets/projects/materials-1.jpg" alt="Microstructure Adhesive Properties Research" loading="lazy">
+                        <img src="assets/projects/materials-1.jpg" alt="Microstructure Adhesive Properties Research" loading="lazy" decoding="async">
                     </div>
                     <div class="project-content">
                         <div class="project-tags">
@@ -767,11 +770,11 @@
                 <form class="contact-form" action="https://formspree.io/f/xrebvpdw" method="POST" data-animate>
                     <div class="form-group">
                         <label for="name">Name</label>
-                        <input type="text" id="name" name="name" required>
+                        <input type="text" id="name" name="name" autocomplete="name" required>
                     </div>
                     <div class="form-group">
                         <label for="email">Email</label>
-                        <input type="email" id="email" name="email" required>
+                        <input type="email" id="email" name="email" autocomplete="email" inputmode="email" required>
                     </div>
                     <div class="form-group">
                         <label for="subject">Subject</label>
@@ -798,17 +801,17 @@
     </footer>
 
     <!-- Project Modals will be added via JavaScript -->
-    <div id="projectModal" class="modal">
+    <div id="projectModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="projectModalTitle">
         <div class="modal-content">
             <div class="modal-drag-handle"></div>
-            <button class="modal-close" onclick="closeProjectModal()">&times;</button>
+            <button class="modal-close" aria-label="Close project details" onclick="closeProjectModal()">&times;</button>
             <div id="modalBody"></div>
         </div>
     </div>
 
     <!-- Image Lightbox -->
     <div id="lightbox" class="lightbox">
-        <button class="lightbox-close" onclick="closeLightbox()">&times;</button>
+        <button class="lightbox-close" aria-label="Close image" onclick="closeLightbox()">&times;</button>
         <img id="lightboxImg" src="" alt="">
     </div>
 
