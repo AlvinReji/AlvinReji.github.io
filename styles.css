@@ -164,15 +164,21 @@ body {
 
 /* Buttons */
 .btn {
-    display: inline-block;
-    padding: 14px 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    box-sizing: border-box;
+    min-height: 52px;
+    padding: 0 28px;
     font-weight: 600;
     font-size: 1rem;
+    line-height: 1;
     text-decoration: none;
     border-radius: 12px;
+    border: 1.5px solid transparent;
     transition: var(--transition);
     cursor: pointer;
-    border: none;
     font-family: var(--font-primary);
 }
 
@@ -190,7 +196,7 @@ body {
 .btn-secondary {
     background: transparent;
     color: var(--primary);
-    border: 2px solid var(--primary);
+    border-color: var(--primary);
 }
 
 .btn-secondary:hover {
@@ -416,30 +422,15 @@ body {
 
 .hero-buttons {
     display: flex;
-    gap: 16px;
-    margin-bottom: 48px;
-    flex-wrap: wrap;
-}
-
-.hero-downloads {
-    display: flex;
-    gap: 16px;
+    align-items: stretch;
+    gap: 12px;
     flex-wrap: wrap;
 }
 
 .btn-download {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    padding: 12px 22px;
     background: var(--card-bg);
     color: var(--text-primary);
-    border: 1.5px solid var(--border-color, #e2e8f0);
-    border-radius: 10px;
-    font-weight: 600;
-    font-size: 0.95rem;
-    text-decoration: none;
-    transition: all 0.3s ease;
+    border-color: var(--border-color, #e2e8f0);
 }
 
 .btn-download svg {
@@ -454,25 +445,9 @@ body {
     box-shadow: var(--shadow-lg);
 }
 
-.btn-download:hover svg {
+/* the nudge-down cue belongs to real downloads, not the in-page link */
+.btn-download[download]:hover svg {
     transform: translateY(3px);
-}
-
-.hero-download-note {
-    margin-top: 14px;
-    font-size: 0.875rem;
-    color: var(--text-light);
-    line-height: 1.5;
-}
-
-.hero-download-note a {
-    color: var(--primary);
-    font-weight: 600;
-    text-decoration: none;
-}
-
-.hero-download-note a:hover {
-    text-decoration: underline;
 }
 
 /* Hero Image */
@@ -1837,10 +1812,6 @@ body {
     }
     
     .hero-buttons {
-        justify-content: center;
-    }
-    
-    .hero-downloads {
         justify-content: center;
     }
     
