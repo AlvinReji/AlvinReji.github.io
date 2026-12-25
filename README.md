@@ -1,11 +1,1 @@
 # Alvin Reji
-### Ambient space art
-The original portfolio and existing chopstick booster scroll indicator are retained.
-`assets/space-backgrounds.js` draws original, low-resolution 2D canvas animations in
-decorative layers behind the six main sections. They use separate light/dark palettes,
-pause when off-screen and respect reduced-motion preferences. No external animation
-assets, WebGL, or sound are required. Positions and opacity can be changed in the
-"Ambient 2D space animation" block at the end of styles.css.
-
-### Final artwork
-Home uses the approved Earth-and-comet fragment scene with pre-rendered transparent theme-specific Earth textures; Education uses cinematic lensing option 1. The four other scenes and booster scrollbar are unchanged. The home and education art are smooth; the other scenes retain their original pixel aesthetic.
