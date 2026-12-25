@@ -1874,3 +1874,42 @@ body {
         transition-duration: 0.01ms !important;
     }
 }
+
+
+/* ===================================
+   BOOSTER CATCH SCROLL INDICATOR
+   =================================== */
+:root {
+    --chopstick-top: 80px;
+    --chopstick-bottom: 10px;
+    --chopstick-right: 5px;
+    --chopstick-width: 74px;
+}
+
+/* Never draw the decorative indicator over a project modal or lightbox. */
+#projectModal.active ~ #chopstick-rocket,
+#lightbox.active ~ #chopstick-rocket {
+    visibility: hidden;
+}
+
+@media (max-width: 1320px) {
+    :root { --chopstick-width: 60px; }
+}
+
+/* Reserve a small content gutter where the existing 1200px max-width
+   layout no longer provides sufficient margin for the booster/tower. */
+@media (max-width: 1240px) {
+    :root { --chopstick-width: 44px; --chopstick-right: 3px; }
+    .container, .hero { padding-right: 48px; }
+}
+
+@media (max-width: 768px) {
+    :root { --chopstick-width: 34px; --chopstick-right: 2px; }
+    .container, .hero { padding-right: 38px; }
+    .image-wrapper { max-width: 100%; height: auto; aspect-ratio: 1; }
+}
+
+@media (max-width: 480px) {
+    :root { --chopstick-width: 30px; --chopstick-right: 1px; }
+    .container, .hero { padding-right: 34px; }
+}
