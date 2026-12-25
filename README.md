@@ -15,3 +15,10 @@ Open the ATLAS project details to use the two-station direction-finding demo.
 The simulator is mounted only when ATLAS opens and follows the portfolio's theme.
 It is illustrative, not measured RF system performance. The custom element lives
 in `assets/atlas-signal.js`; its CSS and IDs are scoped via Shadow DOM.
+
+### GN&C satellite simulator
+The GN&C Satellite Simulation project details include an interactive detumbling
+demo using a three-axis rigid body, quaternion integration, proportional
+angular-rate feedback, and torque saturation. It follows the portfolio theme,
+suspends computation off-screen, and releases its animation and observers on
+close. This is an illustrative model, separate from the project results.
