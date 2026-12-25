@@ -379,6 +379,13 @@
     if(mission&&age>4&&age<7){for(let i=0;i<5;i++)rect(c,x-24-i*4,y+22-(i%3),2,1,p.dust,.45);}
     if(mission&&age>8)state.sampleAt=null;
   }
+  // Click-driven attitude slew. A smoothstep profile gives gentle start/stop;
+  // opposite pairs of tiny pixel jets suggest spin-up and braking.
+  const SAT_SLEW_DURATION=1.45;
+  function satOrientation(t,state){
+    if(state.slewAt==null)return state.satOrientation||0;
+    return lerp(state.slewFrom,state.slewTo,smooth(0,SAT_SLEW_DURATION,t-state.slewAt));
+  }
   function satellite(c,p,t,state){
     stars(c,p,t,91,24);
     const a=state.satAngle||0, x=97+Math.cos(a)*20,y=52+Math.sin(a)*9;
@@ -386,7 +393,7 @@
     ellipse(c,157,120,69,45,p.glow,.11,-.18);
     ellipse(c,157,120,69,45,p.star,.34,-.18,1);
     ellipse(c,157,124,64,41,p.mid,.14,-.18);
-    c.save();c.translate(Math.round(x),Math.round(y));c.rotate(-.30+Math.sin(t*.38)*.15+(state.satTurn||0)*.8);
+    c.save();c.translate(Math.round(x),Math.round(y));c.rotate(-.30+Math.sin(t*.38)*.15+satOrientation(t,state));
     rect(c,-42,-10,28,20,p.deep,.75);rect(c,14,-10,28,20,p.deep,.75);
     for(let k=-39;k<=39;k+=7){if(Math.abs(k)<14)continue;rect(c,k,-8,5,16,p.glow,.59);line(c,k,-1,k+4,-1,p.light,1,.45);}
     line(c,-14,0,14,0,p.ink,2,.86);
@@ -394,6 +401,23 @@
     rect(c,-4,-6,8,10,p.mid,.75);rect(c,5,-11,4,21,p.deep,.54);
     line(c,0,-13,0,-24,p.ink,1,.9);ellipse(c,0,-24,9,4,p.light,.9,-.2);ellipse(c,0,-24,9,4,p.ink,.6,-.2,1);
     rect(c,-1,-28,2,4,p.ink,.77);
+    // Short pulses at opposite corners; reverse the pair for braking.
+    if(state.slewAt!=null){
+      const age=t-state.slewAt,phase=age/SAT_SLEW_DURATION;
+      if(phase>=0&&phase<1&&(phase<.24||phase>.76)){
+        const braking=phase>.76,frac=braking?(phase-.76)/.24:phase/.24;
+        const pulse=Math.sin(Math.PI*frac)*(.7+.3*Math.sin(t*38)**2);
+        const dir=braking?-1:1;
+        for(const side of [-1,1]){
+          // Exhaust extends from the bus corners, not the solar panels.
+          const px=side*7,py=side*dir*13;
+          for(let j=0;j<4;j++){
+            const yy=py+side*dir*(2+j*2);
+            rect(c,px-(j%2),yy,2,2,j===0?p.light:j===1?p.hot:p.glow,pulse*(1-j*.19));
+          }
+        }
+      }
+    }
     c.restore();
     if(Math.sin(t*1.8)>0)rect(c,x+1,y-3,2,2,p.light,.9);
   }
@@ -446,7 +470,7 @@
     orbit:['Launch satellite','Change satellite orbit'],
     blackhole:['Warp nearby stars','Reset star field'],
     rover:['Collect Mars sample','Collect another sample'],
-    satellite:['Reorient satellite','Reorient satellite'],
+    satellite:['Perform satellite attitude maneuver','Perform another satellite attitude maneuver'],
     moon:['Deploy lunar flag','Reset lunar flag']
   };
   const announce=document.createElement('div');announce.className='space-live-status';announce.setAttribute('role','status');announce.setAttribute('aria-live','polite');document.body.appendChild(announce);
@@ -458,7 +482,12 @@
     if(s.name==='orbit'){st.orbits=(st.orbits||0)+1;st.angle=st.orbits===1?-.9:st.angle;status(st.orbits===1?'SATELLITE IN ORBIT':'ORBIT ADJUSTED');}
     if(s.name==='blackhole'){st.lockLens=!st.lockLens;st.lens=st.lockLens?1:0;status(st.lockLens?'LENSING EFFECT ACTIVE':'STAR FIELD RESET');}
     if(s.name==='rover'){st.sampleAt=s.time;st.sampleReported=false;if(media.matches){st.sampleAt=s.time-7.2;st.sampleReported=true;status('MARS SAMPLE COLLECTED');}else status('SAMPLE COLLECTION INITIATED');}
-    if(s.name==='satellite'){st.satTurn=((st.satTurn||0)+1)%8;st.reverse=!st.reverse;status('SATELLITE REORIENTED');}
+    if(s.name==='satellite'){
+      const current=satOrientation(s.time,st);
+      st.slewFrom=current;st.slewTo=current+Math.PI/2;
+      if(media.matches){st.satOrientation=st.slewTo;st.slewAt=null;status('SATELLITE REORIENTED');}
+      else{st.slewAt=s.time;status('SATELLITE ATTITUDE MANEUVER');}
+    }
     if(s.name==='moon'){st.flag=!st.flag;if(!st.flag)st.contactAt=s.time;status(st.flag?'AR FLAG DEPLOYED':'LUNAR LANDER RESET');}
     const label=controls[s.name][(st.orbits||st.lockLens||st.sampleAt!=null&&s.name==='rover'||st.flag)?1:0];
     s.canvas.setAttribute('aria-label',label);
@@ -480,6 +509,12 @@
     const r=s.canvas.getBoundingClientRect();
     if(!r.width||!r.height)return false;
     const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+    if(s.name==='satellite'){
+      const a=s.state.satAngle||0,cx=97+Math.cos(a)*20,cy=52+Math.sin(a)*9;
+      const dx=x*W-cx,dy=y*H-cy,rot=-.30+Math.sin(s.time*.38)*.15+satOrientation(s.time,s.state);
+      const lx=dx*Math.cos(rot)+dy*Math.sin(rot),ly=-dx*Math.sin(rot)+dy*Math.cos(rot);
+      return Math.abs(lx)<=46&&ly>=-31&&ly<=15;
+    }
     const [x0,y0,x1,y1]=hitZones[s.name];
     return x>=x0&&x<=x1&&y>=y0&&y<=y1;
   }
@@ -525,7 +560,12 @@
         s.time+=dt;
         const st=s.state;
         if(s.name==='orbit'&&st.orbits)st.angle=(st.angle||0)+dt*(st.orbits%2?1.4:-1);
-        if(s.name==='satellite')st.satAngle=(st.satAngle||0)+dt*(st.reverse?-.47:.31);
+        if(s.name==='satellite'){
+          st.satAngle=(st.satAngle||0)+dt*.31;
+          if(st.slewAt!=null&&s.time-st.slewAt>=SAT_SLEW_DURATION){
+            st.satOrientation=st.slewTo%TAU;st.slewAt=null;
+          }
+        }
         if(s.name==='blackhole')st.lens=lerp(st.lens||0,st.lockLens?1:st.hoverLens||0,Math.min(1,dt*6));
         if(s.name==='moon'&&st.contactAt==null)st.contactAt=s.time;
         if(s.name==='rover'&&st.sampleAt!=null&&s.time-st.sampleAt>=3.7&&!st.sampleReported){st.sampleReported=true;status('MARS SAMPLE COLLECTED');}
