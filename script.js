@@ -955,6 +955,7 @@ function openProjectModal(projectId) {
             </div>` : ''}
         </div>
 
+        ${projectId === 'atlas' ? '<section class="modal-section atlas-demo-section"><atlas-signal></atlas-signal></section>' : ''}
         ${project.animations ? section('Animations', renderAnimations(project.animations)) : ''}
         ${project.setup ? section('Solver Setup', renderSetup(project.setup)) : ''}
         ${section('Technologies Used', tags(project.technologies))}
@@ -996,6 +997,7 @@ function closeProjectModal() {
     document.documentElement.classList.remove('project-open');
     modalPreviousFocus?.focus({preventScroll: true});
     modal.querySelectorAll('video').forEach(v => v.pause());
+    modal.querySelector('atlas-signal')?.remove();
 }
 
 // Close modal when clicking outside

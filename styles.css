@@ -2164,3 +2164,29 @@ html.project-open { overflow: hidden; }
 @media(prefers-reduced-motion:reduce){
     .rocket-telemetry,.rocket-telemetry.show,.space-live-status,.project-pixel-icon{transition:none;}
 }
+
+/* Subtle interactions: behind content, no additional buttons. */
+.cursor-constellation {
+    position:absolute; z-index:0; pointer-events:none; width:260px;height:210px;
+    image-rendering:pixelated; opacity:0;transition:opacity .24s ease;
+}
+.cursor-constellation.active {opacity:.9;}
+.theme-toggle{position:relative;}
+.theme-eclipse{
+    display:none;position:absolute;left:50%;top:50%;width:27px;height:27px;
+    transform:translate(-50%,-50%);image-rendering:pixelated;pointer-events:none;
+}
+.theme-eclipsing .theme-eclipse{display:block;}
+.theme-eclipsing svg{visibility:hidden;}
+.contact-radio-sprite{
+    position:absolute;z-index:1;bottom:18px;right:clamp(34px,8vw,120px);
+    width:96px;height:60px;image-rendering:pixelated;pointer-events:none;
+}
+.contact-radio-sprite[hidden],.contact-transmission-status[hidden]{display:none;}
+.contact-transmission-status{
+    padding:10px 12px;font-size:.9rem;border-radius:8px;border:1px solid var(--border);
+    color:var(--text-secondary);background:var(--card-bg);
+}
+.contact-transmission-status[data-state="success"]{border-color:rgba(16,185,129,.5);color:var(--text-primary);}
+.contact-transmission-status[data-state="error"]{border-color:rgba(239,68,68,.5);color:var(--text-primary);}
+@media(prefers-reduced-motion:reduce){.cursor-constellation{display:none;}.theme-eclipse,.contact-radio-sprite{display:none!important;}}

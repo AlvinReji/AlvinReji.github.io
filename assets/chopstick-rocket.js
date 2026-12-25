@@ -20,7 +20,7 @@ function geometry(p,h,catchAge=Infinity){
  const impact=catchAge>=0&&catchAge<420?rnd(2*Math.sin(Math.PI*catchAge/220)*Math.exp(-catchAge/170)):0;
  return {x,y:y+impact,ty,armY:ty+35+impact,close,impact,finalY};
 }
-function render(ctx,p,h,time=0,mode='light',catchAge=Infinity,reduced=false){
+function render(ctx,p,h,time=0,mode='light',catchAge=Infinity,reduced=false,scrollBoost=0){
  const pal=PALETTE[mode]||PALETTE.light;
  const r=(x,y,w,h,c)=>{if(w<=0||h<=0)return;ctx.fillStyle=pal[c];ctx.fillRect(rnd(x),rnd(y),rnd(w),rnd(h));};
  function line(x0,y0,x1,y1,c,width=1){
@@ -34,7 +34,7 @@ function render(ctx,p,h,time=0,mode='light',catchAge=Infinity,reduced=false){
  const frame=reduced?0:Math.floor(time/100)%3;
  const power=1-smooth((p-.82)/.17);
  // Exhaust: a tight, directional blue-white plume rather than cartoon flames.
- let len=rnd((16+[0,4,2][frame])*power);
+ let len=rnd((12+[0,4,2][frame]+16*(reduced?0:clamp(scrollBoost)))*power);
  let ex=x+11,ey=y+BH-3;
  if(len>=2){
   for(let j=0;j<len;j++){
@@ -182,7 +182,7 @@ function mount(){
  const forced=matchMedia('(forced-colors: active)');
  const short=matchMedia('(max-height: 280px)');
  let current=null,raf=0,prev=0,catchTime=null,height=0,lastKey='',destroyed=false;
- let active=false,blocked=false,drag=null,lastAria=-1,lastThumb='';
+ let active=false,blocked=false,drag=null,lastAria=-1,lastThumb='',lastScroll=null,scrollBoost=0;
  function maxScroll(){const el=root();return Math.max(0,el.scrollHeight-el.clientHeight);}
  function getProgress(){
   const el=root(),max=maxScroll();
@@ -248,6 +248,13 @@ function mount(){
   if(h!==height){height=h;canvas.width=W;canvas.height=Math.max(h,1);ctx.imageSmoothingEnabled=false;lastKey='';}
   updateAvailability(h);
   const goal=getProgress(),dt=Math.min(50,Math.max(1,now-prev||16));prev=now;
+  const scrollTop=root().scrollTop;
+  const velocity=lastScroll===null?0:Math.abs(scrollTop-lastScroll)/dt;
+  lastScroll=scrollTop;
+  const targetBoost=reduced.matches?0:clamp(velocity/2.4);
+  scrollBoost+=(targetBoost-scrollBoost)*(1-Math.exp(-dt/(targetBoost>scrollBoost?70:180)));
+  if(scrollBoost<.005)scrollBoost=0;
+  const exhaustBoost=Math.round(scrollBoost*16)/16;
   const aria=Math.round(goal*100);
   if(aria!==lastAria){rail.setAttribute('aria-valuenow',String(aria));rail.setAttribute('aria-valuetext',aria+'% scrolled');lastAria=aria;}
   if(current===null||reduced.matches||drag)current=goal;else{current+=(goal-current)*(1-Math.exp(-dt/85));if(Math.abs(goal-current)<.0005)current=goal;}
@@ -262,8 +269,8 @@ function mount(){
    if(thumbKey!==lastThumb){thumb.style.top=top+'px';thumb.style.height=Math.max(0,bottom-top)+'px';lastThumb=thumbKey;}
   }
   const theme=html.dataset.theme==='dark'||html.classList.contains('dark')?'dark':'light';
-  const key=[theme,height,current,current<.999&&!reduced.matches?Math.floor(now/100):0,age<1100&&!reduced.matches?Math.floor(age/40):0].join('/');
-  if(active&&!blocked&&key!==lastKey){render(ctx,current,h,now,theme,age,reduced.matches);lastKey=key;}
+  const key=[theme,height,current,current<.999&&!reduced.matches?Math.floor(now/100):0,age<1100&&!reduced.matches?Math.floor(age/40):0,exhaustBoost].join('/');
+  if(active&&!blocked&&key!==lastKey){render(ctx,current,h,now,theme,age,reduced.matches,exhaustBoost);lastKey=key;}
   raf=requestAnimationFrame(tick);
  }
  raf=requestAnimationFrame(tick);
