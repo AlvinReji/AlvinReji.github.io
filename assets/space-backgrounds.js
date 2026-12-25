@@ -203,12 +203,16 @@
     }
     ctx.putImageData(im,0,0);
   }
-  function frame(ctx,base,id,dark,t){
+  function frame(ctx,base,id,dark,t,lens=0){
     const w=ctx.canvas.width,h=ctx.canvas.height,R=h*.235,cx=w*.52,cy=h*.50;
     ctx.clearRect(0,0,w,h);
     const rand=seed(37);
     for(let i=0;i<28;i++){
-      const x=rand()*w,y=rand()*h,a=.08+.21*(.5+.5*Math.sin(t*.55+rand()*TAU));
+      let x=rand()*w,y=rand()*h;const a=.08+.21*(.5+.5*Math.sin(t*.55+rand()*TAU));
+      if(lens>0){
+        const dx=x-cx,dy=y-cy,d=Math.hypot(dx,dy),pull=lens*R*.40*Math.exp(-(((d-R*1.55)/(R*1.4))**2));
+        if(d>R*.8){x-=dx/d*pull;y-=dy/d*pull;ctx.strokeStyle=dark?'rgba(170,194,224,.25)':'rgba(100,130,165,.26)';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx/d*pull*.5,y+dy/d*pull*.5);ctx.stroke();}
+      }
       ctx.fillStyle=dark?'rgba(155,186,226,'+a+')':'rgba(104,137,173,'+a+')';
       ctx.fillRect(Math.floor(x),Math.floor(y),1,1);
     }
@@ -301,7 +305,7 @@
     const base=earthBases.get(key).base;
     if(base)A.scene(c,base,t,dark,false);
   }
-  function orbit(c,p,t){
+  function orbit(c,p,t,state){
     stars(c,p,t,19,24);
     const x=81,y=53,theta=t*.38;
     // Elliptical orbit, a moon visibly passes in front of and behind the planet.
@@ -320,10 +324,18 @@
     ellipse(c,x,y,47,16,p.glow,.45,-.32,1,0,Math.PI);
     if(Math.sin(theta)>=0)moon();
     rect(c,159,29,2,1,p.star,.38);rect(c,160,28,1,3,p.star,.32);
+    if(state.orbits){
+      const a=state.angle||0,rx=state.orbits%2?49:73,ry=state.orbits%2?20:34;
+      const sx=x+Math.cos(a)*rx,sy=y+Math.sin(a)*ry;
+      for(let i=0;i<40;i++){const k=i*TAU/40;rect(c,x+Math.cos(k)*rx,y+Math.sin(k)*ry,1,1,p.glow,.32);}
+      rect(c,sx-8,sy-2,6,4,p.deep,.9);rect(c,sx+3,sy-2,6,4,p.deep,.9);
+      rect(c,sx-7,sy-1,4,2,p.glow,.95);rect(c,sx+4,sy-1,4,2,p.glow,.95);
+      rect(c,sx-2,sy-4,5,8,p.light,1);rect(c,sx-1,sy-2,3,4,p.ink,1);
+    }
   }
   // Approved option 1: cached cinematic lensing artwork, with moving disk particles.
   const blackholeBases=new Map();
-  function blackhole(c,p,t){
+  function blackhole(c,p,t,state){
     const dark=p.hole==='#070e1a', A=window.BlackHoleArt;
     if(!A)return;
     const key=dark?'dark':'light';
@@ -333,16 +345,20 @@
       A.raster(base.getContext('2d'),'cinema',dark);
       blackholeBases.set(key,base);
     }
-    A.frame(c,blackholeBases.get(key),'cinema',dark,t);
+    A.frame(c,blackholeBases.get(key),'cinema',dark,t,state.lens||0);
   }
-  function rover(c,p,t){
+  function rover(c,p,t,state){
     stars(c,p,t,73,15);
     const terrain=[[6,92],[15,87],[32,86],[47,83],[65,87],[85,85],[104,86],[125,82],[150,85],[171,87],[187,93],[187,110],[6,110]];
     poly(c,terrain,p.mars2,.47);
     poly(c,[[6,96],[33,93],[52,95],[77,91],[104,94],[132,90],[162,96],[187,95],[187,110],[6,110]],p.mars,.24);
     let r=rng(33);for(let j=0;j<22;j++){let x=13+r()*166,y=93+r()*13;rect(c,x,y,2+r()*6,1,p.mars,.28);}
     // Six-wheel rover, with suspension, chassis, mast, camera and drill.
-    const x=72,y=62,phase=fract(t/8),down=smooth(.06,.35,phase)*(1-smooth(.72,.97,phase));
+    const age=state.sampleAt==null?-1:t-state.sampleAt;
+    const mission=age>=0;
+    const phase=mission?clamp(age/4):fract(t/8);
+    const x=72+(mission?Math.round(57*smooth(4,7,age)):0),y=62;
+    const down=mission?smooth(0,.24,phase)*(1-smooth(.65,1,phase)):smooth(.06,.35,phase)*(1-smooth(.72,.97,phase));
     const wheel=(a,b,far)=>{ellipse(c,a,b,5.5,5.5,p.deep,far?.51:.86);ellipse(c,a,b,3,3,p.ink,.69);rect(c,a-1,b-1,2,2,p.light,.6);};
     [x-16,x,x+16].forEach(a=>wheel(a,y+16,true));
     line(c,x-22,y+9,x-16,y+20,p.ink,2,.8);line(c,x-16,y+20,x+2,y+10,p.ink,2,.8);line(c,x+2,y+10,x+16,y+20,p.ink,2,.8);
@@ -359,15 +375,18 @@
     if(down>.72){for(let j=0;j<9;j++){const k=fract(t*.85+j*.23),dx=(j%2?1:-1)*(2+k*13);rect(c,wrist[0]+dx,90-k*14,1,1,p.dust,(1-k)*.7);}}
     // A small sample hole persists while the rover retracts.
     ellipse(c,wrist[0],93,4,1.2,p.mars,.55*down);
+    if(mission&&age>3.1){rect(c,117,91,4,2,p.deep,.75);rect(c,x+12,y-8,5,5,p.glow,.95);}
+    if(mission&&age>4&&age<7){for(let i=0;i<5;i++)rect(c,x-24-i*4,y+22-(i%3),2,1,p.dust,.45);}
+    if(mission&&age>8)state.sampleAt=null;
   }
-  function satellite(c,p,t){
+  function satellite(c,p,t,state){
     stars(c,p,t,91,24);
-    const a=t*.31, x=97+Math.cos(a)*20,y=52+Math.sin(a)*9;
+    const a=state.satAngle||0, x=97+Math.cos(a)*20,y=52+Math.sin(a)*9;
     // Earth limb and hovering spacecraft in distant orbit.
     ellipse(c,157,120,69,45,p.glow,.11,-.18);
     ellipse(c,157,120,69,45,p.star,.34,-.18,1);
     ellipse(c,157,124,64,41,p.mid,.14,-.18);
-    c.save();c.translate(Math.round(x),Math.round(y));c.rotate(-.30+Math.sin(t*.38)*.15);
+    c.save();c.translate(Math.round(x),Math.round(y));c.rotate(-.30+Math.sin(t*.38)*.15+(state.satTurn||0)*.8);
     rect(c,-42,-10,28,20,p.deep,.75);rect(c,14,-10,28,20,p.deep,.75);
     for(let k=-39;k<=39;k+=7){if(Math.abs(k)<14)continue;rect(c,k,-8,5,16,p.glow,.59);line(c,k,-1,k+4,-1,p.light,1,.45);}
     line(c,-14,0,14,0,p.ink,2,.86);
@@ -378,7 +397,7 @@
     c.restore();
     if(Math.sin(t*1.8)>0)rect(c,x+1,y-3,2,2,p.light,.9);
   }
-  function moon(c,p,t){
+  function moon(c,p,t,state){
     stars(c,p,t,123,28);
     // A crescent moon with a tiny lunar module descending to its horizon.
     const x=67,y=82;
@@ -388,7 +407,7 @@
     ellipse(c,x+13,y-6,31,35,p.ink,.26);
     for(const [dx,dy,r] of [[-15,-9,5],[-6,14,4],[6,-15,6],[-20,12,3]])ellipse(c,x+dx,y+dy,r,r*.62,p.ink,.22);
     c.restore();
-    const u=fract(t/12),desc=smooth(.08,.70,u),fade=smooth(0,.13,u)*(1-smooth(.86,1,u));
+    const u=state.flag?1:state.contactAt==null?(matchMedia('(prefers-reduced-motion: reduce)').matches?1:0):clamp((t-state.contactAt)/5),desc=smooth(.08,.70,u),fade=state.flag?1:smooth(0,.13,u);
     const lx=85,ly=10+desc*31;
     rect(c,lx-6,ly-5,12,9,p.light,fade*.87);rect(c,lx-4,ly-8,8,4,p.ink,fade*.8);
     rect(c,lx-3,ly-4,6,3,p.deep,fade*.8);
@@ -396,6 +415,13 @@
     rect(c,lx-14,ly+10,5,1,p.ink,fade*.8);rect(c,lx+9,ly+10,5,1,p.ink,fade*.8);
     if(u<.70){poly(c,[[lx-3,ly+5],[lx+3,ly+5],[lx,ly+14+Math.sin(t*22)*3]],p.glow,fade*.56);}
     ellipse(c,125,40,11,5,p.star,.13,-.25,1);
+    if(state.flag){
+      const fx=105,fy=47;rect(c,fx,fy-17,1,19,p.ink,1);rect(c,fx+1,fy-17,18,11,p.deep,1);
+      // tiny pixel lettering "AR"
+      const glyphs=[['010','101','111','101','101'],['110','101','110','101','101']];
+      glyphs.forEach((g,j)=>g.forEach((row,i)=>[...row].forEach((v,k)=>{if(v==='1')rect(c,fx+4+j*5+k,fy-15+i,1,1,p.light,1);})));
+      rect(c,fx-2,fy+1,5,1,p.ink,.9);
+    }
   }
 
   const descriptors=[
@@ -409,19 +435,102 @@
     const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;canvas.setAttribute('aria-hidden','true');
     const ctx=canvas.getContext('2d',{alpha:true});if(!ctx)return null;
     ctx.imageSmoothingEnabled=false;layer.appendChild(canvas);section.prepend(layer);
-    return {section,canvas,ctx,draw,visible:false,time:name==='meteor'?5.8:name==='rover'?3:1.2,last:0};
+    return {section,layer,canvas,ctx,draw,name,visible:false,time:name==='meteor'?5.8:name==='rover'?3:1.2,state:{},last:0};
   }).filter(Boolean);
   const media=matchMedia('(prefers-reduced-motion: reduce)');
   const compact=matchMedia('(max-width: 900px)');
   let pending=0,lastFrame=0;
   const theme=()=>document.documentElement.dataset.theme==='dark'?palette.dark:palette.light;
-  function render(s){s.ctx.clearRect(0,0,s.canvas.width,s.canvas.height);s.draw(s.ctx,theme(),s.time);}
+  function render(s){s.ctx.clearRect(0,0,s.canvas.width,s.canvas.height);s.draw(s.ctx,theme(),s.time,s.state);}
+  const controls={
+    orbit:['Launch satellite','Change satellite orbit'],
+    blackhole:['Warp nearby stars','Reset star field'],
+    rover:['Collect Mars sample','Collect another sample'],
+    satellite:['Reorient satellite','Reorient satellite'],
+    moon:['Deploy lunar flag','Reset lunar flag']
+  };
+  const announce=document.createElement('div');announce.className='space-live-status';announce.setAttribute('role','status');announce.setAttribute('aria-live','polite');document.body.appendChild(announce);
+  let announceTimer;
+  function status(message){announce.textContent=message;announce.classList.add('show');clearTimeout(announceTimer);announceTimer=setTimeout(()=>announce.classList.remove('show'),2400);}
+  window.portfolioSpaceStatus=status;
+  function activate(s){
+    const st=s.state;
+    if(s.name==='orbit'){st.orbits=(st.orbits||0)+1;st.angle=st.orbits===1?-.9:st.angle;status(st.orbits===1?'SATELLITE IN ORBIT':'ORBIT ADJUSTED');}
+    if(s.name==='blackhole'){st.lockLens=!st.lockLens;st.lens=st.lockLens?1:0;status(st.lockLens?'LENSING EFFECT ACTIVE':'STAR FIELD RESET');}
+    if(s.name==='rover'){st.sampleAt=s.time;st.sampleReported=false;if(media.matches){st.sampleAt=s.time-7.2;st.sampleReported=true;status('MARS SAMPLE COLLECTED');}else status('SAMPLE COLLECTION INITIATED');}
+    if(s.name==='satellite'){st.satTurn=((st.satTurn||0)+1)%8;st.reverse=!st.reverse;status('SATELLITE REORIENTED');}
+    if(s.name==='moon'){st.flag=!st.flag;if(!st.flag)st.contactAt=s.time;status(st.flag?'AR FLAG DEPLOYED':'LUNAR LANDER RESET');}
+    const label=controls[s.name][(st.orbits||st.lockLens||st.sampleAt!=null&&s.name==='rover'||st.flag)?1:0];
+    s.canvas.setAttribute('aria-label',label);
+    render(s);schedule();
+  }
+  // The original artwork is the control. Keep the canvas behind the content
+  // and route clicks through the section only when they hit the visible art.
+  // Never block real links, form fields, cards, or readable foreground text.
+  const protectedTarget='a,button,input,textarea,select,label,summary,[contenteditable],.project-card,.contact-item,.timeline-content,.experience-card,p,h1,h2,h3,h4,h5,h6,li,.section-label,.skill-tags,.project-tags';
+  const hitZones={
+    orbit:[.035,.06,.85,.86],
+    blackhole:[.12,.10,.88,.91],
+    rover:[.12,.28,.93,.88],
+    satellite:[.20,.10,.91,.84],
+    moon:[.14,.035,.66,.98]
+  };
+  function hitsArt(s,e){
+    if(e.target!==s.canvas&&e.target?.closest?.(protectedTarget))return false;
+    const r=s.canvas.getBoundingClientRect();
+    if(!r.width||!r.height)return false;
+    const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+    const [x0,y0,x1,y1]=hitZones[s.name];
+    return x>=x0&&x<=x1&&y>=y0&&y<=y1;
+  }
+  sceneList.forEach(s=>{
+    if(!controls[s.name])return;
+    // Give keyboard and assistive-technology users the same interaction
+    // on the canvas, without creating a separate visible action button.
+    s.layer.removeAttribute('aria-hidden');
+    s.canvas.removeAttribute('aria-hidden');
+    s.canvas.classList.add('interactive-space-art');
+    s.canvas.setAttribute('role','button');
+    s.canvas.setAttribute('aria-label',controls[s.name][0]);
+    s.canvas.tabIndex=0;
+    s.canvas.addEventListener('keydown',e=>{
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();activate(s);}
+    });
+    s.section.addEventListener('click',e=>{
+      if(e.defaultPrevented||e.button!==0)return;
+      if(!(e.target===s.canvas&&e.detail===0)&&!hitsArt(s,e))return;
+      if(window.getSelection?.()?.isCollapsed===false)return;
+      activate(s);
+    });
+    s.section.addEventListener('pointermove',e=>{
+      if(e.pointerType==='touch')return;
+      s.section.classList.toggle('space-art-hover',hitsArt(s,e));
+      if(s.name==='blackhole'&&!media.matches){
+        const r=s.canvas.getBoundingClientRect(),cx=r.left+r.width*.52,cy=r.top+r.height*.5;
+        const d=Math.hypot(e.clientX-cx,e.clientY-cy);
+        s.state.hoverLens=clamp(1-d/(r.width*.6));schedule();
+      }
+    },{passive:true});
+    s.section.addEventListener('pointerleave',()=>{
+      s.section.classList.remove('space-art-hover');
+      if(s.name==='blackhole'){s.state.hoverLens=0;schedule();}
+    });
+  });
   function tick(now){
     pending=0;
     if(document.hidden||media.matches)return;
     if(now-lastFrame>=(compact.matches?67:40)){
       const dt=Math.min(.1, (now-(lastFrame||now))/1000);
-      sceneList.forEach(s=>{if(s.visible){s.time+=dt;render(s);}});
+      sceneList.forEach(s=>{if(s.visible){
+        s.time+=dt;
+        const st=s.state;
+        if(s.name==='orbit'&&st.orbits)st.angle=(st.angle||0)+dt*(st.orbits%2?1.4:-1);
+        if(s.name==='satellite')st.satAngle=(st.satAngle||0)+dt*(st.reverse?-.47:.31);
+        if(s.name==='blackhole')st.lens=lerp(st.lens||0,st.lockLens?1:st.hoverLens||0,Math.min(1,dt*6));
+        if(s.name==='moon'&&st.contactAt==null)st.contactAt=s.time;
+        if(s.name==='rover'&&st.sampleAt!=null&&s.time-st.sampleAt>=3.7&&!st.sampleReported){st.sampleReported=true;status('MARS SAMPLE COLLECTED');}
+        render(s);
+      }});
       lastFrame=now;
     }
     if(sceneList.some(s=>s.visible))pending=requestAnimationFrame(tick);

@@ -2117,3 +2117,50 @@ html.project-open { overflow: hidden; }
     .experience-header { gap: 12px; }
     .contact-details a { display: inline-block; padding: 4px 0; }
 }
+
+/* Direct interaction with the pixel artwork. No extra visible controls. */
+.space-background .interactive-space-art { pointer-events: auto; }
+.space-art-hover, .space-art-hover .interactive-space-art { cursor: pointer; }
+.interactive-space-art:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: 4px; }
+.space-live-status {
+    position:fixed;z-index:90;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translate(-50%,8px);
+    background:var(--card-bg);border:1px solid var(--border);box-shadow:var(--shadow-lg);border-radius:8px;
+    color:var(--text-primary);font:600 11px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.045em;
+    padding:8px 12px;max-width:calc(100vw - 65px);text-align:center;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;
+}
+.space-live-status.show {opacity:1;transform:translate(-50%,0);}
+.sky-sprite { position:absolute;z-index:2;display:grid;place-items:center;width:58px;height:57px;
+    padding:0;border:0;background:transparent;cursor:pointer;opacity:.75;image-rendering:pixelated; }
+.sky-sprite:hover,.sky-sprite:focus-visible{opacity:1;}
+.sky-sprite[hidden]{display:none;}
+.easter-sprite{left:clamp(25px,8vw,140px);top:82px;width:52px;height:45px;}
+.project-pixel-icon{
+    position:absolute;right:10px;top:10px;width:68px;height:49px;z-index:2;
+    image-rendering:pixelated;padding:3px;background:var(--card-bg);border:1px solid var(--border);
+    box-shadow:var(--shadow);border-radius:8px;opacity:0;transition:opacity .18s;pointer-events:none;
+}
+.project-card:hover .project-pixel-icon,.project-card:focus-within .project-pixel-icon{opacity:.94;}
+.rocket-telemetry{
+    position:fixed;z-index:80;pointer-events:none;visibility:hidden;opacity:0;transition:opacity .28s ease, visibility 0s linear .28s;
+    width:184px;max-width:calc(100vw - 64px);padding:12px;border-radius:10px;border:1px solid var(--border);
+    background:var(--card-bg);color:var(--text-primary);box-shadow:var(--shadow-xl);
+    font: 10px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;
+}
+.rocket-telemetry.show{visibility:visible;opacity:1;transition:opacity .14s ease, visibility 0s;}
+.telemetry-title{display:flex;align-items:center;gap:6px;color:var(--text-secondary);letter-spacing:.07em;font-size:10px;}
+.telemetry-dot{display:inline-block;width:6px;height:6px;background:var(--primary);box-shadow:0 0 0 2px rgba(59,130,246,.17);}
+.telemetry-phase{display:block;margin:8px 0;color:var(--primary);font-size:12px;line-height:1.3;}
+.telemetry-row{display:flex;justify-content:space-between;gap:6px;margin:6px 0;color:var(--text-secondary);}
+.telemetry-row b{color:var(--text-primary);font-weight:600;}
+.telemetry-meter{height:3px;background:var(--border);overflow:hidden;margin:5px 0 8px;}
+.telemetry-meter i{display:block;height:100%;background:var(--primary);}
+@media(max-width:900px){
+    .easter-sprite{top:66px;left:18px;width:44px;height:44px;}
+    .rocket-telemetry{width:160px;padding:10px;}
+}
+@media(hover:none){
+    .project-pixel-icon{opacity:.84;width:51px;height:39px;}
+}
+@media(prefers-reduced-motion:reduce){
+    .rocket-telemetry,.rocket-telemetry.show,.space-live-status,.project-pixel-icon{transition:none;}
+}
