@@ -28,21 +28,31 @@
     ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
     if (!root || !bins.length || !opacity) return;
     const r = modal ? root.getBoundingClientRect() : {left:0,top:0,right:w,bottom:h};
-    const bw = root.scrollWidth/20, bh = root.scrollHeight/20;
-    const peak = Math.max(1,...bins.map(b=>b.count));
+    // A point's radius is fixed in screen CSS pixels, rather than a fraction of
+    // the entire document's height. Legacy bins remain honest uncertainty areas.
+    const peak = bins.reduce((m,b)=>b.precision===1000?Math.max(m,b.count):m,1);
     ctx.save();
     ctx.beginPath();ctx.rect(r.left,r.top,r.right-r.left,r.bottom-r.top);ctx.clip();
     for (const b of bins) {
-      const x = r.left + b.x*bw-root.scrollLeft;
-      const y = r.top + b.y*bh-root.scrollTop;
-      if (x+bw<0 || x>w || y+bh<0 || y>h) continue;
-      const intensity = Math.sqrt(b.count/peak);
-      const hue = Math.round(200*(1-intensity));
-      // Paint the recorded bin, not a falsely precise mouse coordinate.
-      ctx.fillStyle = "hsla("+hue+",95%,55%,"+(opacity*(.25+.75*intensity))+")";
-      ctx.fillRect(x,y,bw,bh);
-      ctx.strokeStyle = "rgba(255,255,255,"+(opacity*.45)+")";
-      ctx.lineWidth = 1;ctx.strokeRect(x+.5,y+.5,Math.max(0,bw-1),Math.max(0,bh-1));
+      const bw=root.scrollWidth/b.precision,bh=root.scrollHeight/b.precision;
+      const x=r.left+(b.x+.5)*bw-root.scrollLeft,y=r.top+(b.y+.5)*bh-root.scrollTop;
+      if(b.precision===20){
+        const left=x-bw/2,top=y-bh/2;
+        if(left+bw<0||left>w||top+bh<0||top>h)continue;
+        ctx.fillStyle="rgba(150,166,194,"+(opacity*.12)+")";ctx.fillRect(left,top,bw,bh);
+        ctx.strokeStyle="rgba(190,205,230,"+(opacity*.65)+")";ctx.lineWidth=1;
+        ctx.setLineDash([5,4]);ctx.strokeRect(left+.5,top+.5,Math.max(0,bw-1),Math.max(0,bh-1));ctx.setLineDash([]);
+        continue;
+      }
+      const intensity=Math.sqrt(b.count/peak),radius=18+Math.min(12,Math.log2(b.count)*2);
+      if(x+radius<0||x-radius>w||y+radius<0||y-radius>h)continue;
+      const g=ctx.createRadialGradient(x,y,0,x,y,radius);
+      g.addColorStop(0,"rgba(255,48,38,"+(opacity*(.55+.45*intensity))+")");
+      g.addColorStop(.28,"rgba(255,151,24,"+(opacity*.70)+")");
+      g.addColorStop(.58,"rgba(255,226,65,"+(opacity*.44)+")");
+      g.addColorStop(1,"rgba(255,226,65,0)");
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="rgba(255,255,255,"+(opacity*.9)+")";ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fill();
     }
     ctx.restore();
   }
@@ -51,7 +61,7 @@
     if (e.origin !== dashboard || e.source !== window.parent) return;
     const d = e.data;
     if (d?.type !== "portfolio-heatmap" || d.path !== path || !Array.isArray(d.bins)) return;
-    bins = d.bins.slice(0,400).filter(b=>Number.isInteger(b.x)&&b.x>=0&&b.x<20&&Number.isInteger(b.y)&&b.y>=0&&b.y<20&&Number.isFinite(b.count)&&b.count>0);
+    bins = d.bins.map(b=>({...b,precision:b.precision===1000?1000:20})).filter(b=>Number.isInteger(b.x)&&b.x>=0&&b.x<b.precision&&Number.isInteger(b.y)&&b.y>=0&&b.y<b.precision&&Number.isFinite(b.count)&&b.count>0);
     opacity = Number.isFinite(d.opacity)?Math.max(0,Math.min(1,d.opacity)):.65;
     schedule();
   });
@@ -66,6 +76,6 @@
   addEventListener("click",e=>{e.preventDefault();e.stopImmediatePropagation()},true);
   addEventListener("submit",e=>{e.preventDefault();e.stopImmediatePropagation()},true);
   addEventListener("keydown",e=>{if(["Escape","Enter"," "].includes(e.key) && (e.key==="Escape" || e.target.closest?.("a,button,input"))){e.preventDefault();e.stopImmediatePropagation()}},true);
-  window.parent.postMessage({type:"portfolio-heatmap-ready",path},dashboard);
+  window.parent.postMessage({type:"portfolio-heatmap-ready",path,version:2},dashboard);
   schedule();
 })();

@@ -56,12 +56,50 @@
   for(const n of ["pointerdown","pointermove","keydown","scroll","wheel","touchstart"])addEventListener(n,eventInput,{passive:true,capture:true});
   document.addEventListener("visibilitychange",()=>{if(document.hidden){drainTime();flush()}else{lastTick=performance.now();lastInput=Date.now()}});
   addEventListener("pagehide",()=>{drainTime();flush()});
+  // Only a genuine, completed pointer press qualifies for the spatial heatmap.
+  // A scroll, drag, pinch, long press or programmatic click never becomes a heatmap point.
+  let press=null, completed=null;
+  const gestureOptions={capture:true,passive:true};
+  const excluded=el=>!(el instanceof Element)||!!el.closest("form,[data-analytics-private],input,textarea,select,[contenteditable]");
+  const moved=(p,e)=>Math.hypot(e.clientX-p.x,e.clientY-p.y)>10;
+  const scrolled=p=>Math.abs(p.root.scrollTop-p.top)>3||Math.abs(p.root.scrollLeft-p.left)>3;
+  function cancelGesture(){press=null;completed=null}
+  addEventListener("pointerdown",e=>{
+    if(!e.isTrusted)return;
+    cancelGesture();
+    if(!enabled||privacy()||!e.isPrimary||e.button!==0||excluded(e.target))return;
+    const root=scrollRoot();
+    press={id:e.pointerId,x:e.clientX,y:e.clientY,root,top:root.scrollTop,left:root.scrollLeft,path:effectivePath(),at:performance.now(),type:e.pointerType};
+  },gestureOptions);
+  addEventListener("pointermove",e=>{
+    if(press&&e.pointerId===press.id&&(moved(press,e)||scrolled(press)))cancelGesture();
+  },gestureOptions);
+  addEventListener("pointerup",e=>{
+    if(!press||e.pointerId!==press.id)return;
+    const p=press;press=null;
+    if(!e.isTrusted||moved(p,e)||scrolled(p)||p.path!==effectivePath()||excluded(e.target)||(p.type!=="mouse"&&performance.now()-p.at>650)){completed=null;return;}
+    completed={...p,upX:e.clientX,upY:e.clientY,upAt:performance.now()};
+  },gestureOptions);
+  for(const n of ["pointercancel","wheel","dragstart","contextmenu","blur","pagehide"])addEventListener(n,cancelGesture,gestureOptions);
+  addEventListener("scroll",()=>{if((press&&scrolled(press))||(completed&&scrolled(completed)))cancelGesture()},gestureOptions);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)cancelGesture()});
+  addEventListener("portfolio-analytics-page",cancelGesture);
   document.addEventListener("click",e=>{
-    if(!enabled||privacy()||!(e.target instanceof Element)||e.target.closest("form,[data-analytics-private],input,textarea,select,[contenteditable]"))return;
+    if(!enabled||privacy()||!e.isTrusted||excluded(e.target))return;
+    const p=completed;completed=null;
+    const pointerClick=!!p&&p.path===effectivePath()&&!scrolled(p)&&performance.now()-p.upAt<900&&Math.hypot(e.clientX-p.upX,e.clientY-p.upY)<=12;
+    // Keyboard/assistive activation may count as a link action, but has no physical click position.
+    const keyboardClick=e.detail===0&&!e.pointerType&&!p;
+    if(!pointerClick&&!keyboardClick)return;
     const a=e.target.closest("a[href]");
     if(a){try{const u=new URL(a.href);if(a.hasAttribute("data-analytics-resume")||(/resume|résumé|cv/i.test(u.pathname)&&/\.pdf$/i.test(u.pathname)))enqueue("resume");else if(["http:","https:"].includes(u.protocol)&&u.origin!==location.origin&&!["alvinreji.com","www.alvinreji.com"].includes(u.hostname))enqueue("outbound",slug(u.hostname));}catch{}}
-    const root=scrollRoot(),r=modal()?root.getBoundingClientRect():{left:0,top:0};const w=Math.max(1,root.scrollWidth),h=Math.max(1,root.scrollHeight);
-    enqueue("click","",{x:Math.max(0,Math.min(19,Math.floor((e.clientX-r.left+root.scrollLeft)/w*20))),y:Math.max(0,Math.min(19,Math.floor((e.clientY-r.top+root.scrollTop)/h*20)))});flush();
+    if(pointerClick){
+      const root=p.root,r=modal()?root.getBoundingClientRect():{left:0,top:0};
+      const x=e.clientX-r.left+root.scrollLeft,y=e.clientY-r.top+root.scrollTop;
+      const w=Math.max(1,root.scrollWidth),h=Math.max(1,root.scrollHeight);
+      if(x>=0&&y>=0&&x<w&&y<h)enqueue("click","p1000",{x:Math.min(999,Math.floor(x/w*1000)),y:Math.min(999,Math.floor(y/h*1000))});
+    }
+    flush();
   },true);
   // The project modal dispatches this event after changing its state; lastPath retains previous attribution.
   addEventListener("portfolio-analytics-page",()=>{if(enabled)route()});
