@@ -2190,3 +2190,8 @@ html.project-open { overflow: hidden; }
 .contact-transmission-status[data-state="success"]{border-color:rgba(16,185,129,.5);color:var(--text-primary);}
 .contact-transmission-status[data-state="error"]{border-color:rgba(239,68,68,.5);color:var(--text-primary);}
 @media(prefers-reduced-motion:reduce){.cursor-constellation{display:none;}.theme-eclipse,.contact-radio-sprite{display:none!important;}}
+
+/* Discreet analytics preferences in the existing footer. */
+.analytics-footer{display:flex;justify-content:center;gap:.55rem;align-items:center;flex-wrap:wrap;font-size:.78rem;}
+.analytics-footer a,.analytics-footer button{font:inherit;color:inherit;text-decoration:underline;text-underline-offset:3px;background:none;border:0;padding:0;cursor:pointer;}
+.analytics-footer button:disabled{opacity:.65;cursor:default;text-decoration:none;}

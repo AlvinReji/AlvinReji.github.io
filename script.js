@@ -971,6 +971,12 @@ function openProjectModal(projectId) {
         </div>` : ''}
     `;
 
+    // Explicitly label the dynamic modal sections for portfolio analytics.
+    modal.dataset.analyticsProject = projectId;
+    modalBody.querySelectorAll('.modal-section').forEach((el, index) => {
+        const heading = el.querySelector('h3')?.textContent || (el.classList.contains('atlas-demo-section') ? 'Atlas interactive demo' : el.classList.contains('gnc-demo-section') ? 'GNC interactive demo' : 'Detail ' + (index + 1));
+        el.dataset.analyticsSection = projectId + '-' + heading.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    });
     modalPreviousFocus = document.activeElement;
     modal.classList.add('active');
     document.body.style.overflow = 'hidden';
@@ -978,6 +984,7 @@ function openProjectModal(projectId) {
     modal.querySelector('.modal-content').scrollTop = 0;
     modal.querySelector('.modal-close').focus({preventScroll: true});
 
+    window.dispatchEvent(new Event('portfolio-analytics-page'));
     setupAnimationViewer(modalBody);
 
     // Sync each swipeable gallery's dots to its scroll position (mobile)
@@ -994,6 +1001,8 @@ function closeProjectModal() {
     const modal = document.getElementById('projectModal');
     if (!modal.classList.contains('active')) return;
     modal.classList.remove('active');
+    delete modal.dataset.analyticsProject;
+    window.dispatchEvent(new Event('portfolio-analytics-page'));
     document.body.style.overflow = '';
     document.documentElement.classList.remove('project-open');
     modalPreviousFocus?.focus({preventScroll: true});
