@@ -1,7 +1,24 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <!-- Automatic cookieless analytics is initialized by assets/portfolio-analytics.js. -->
+    <!-- Google Analytics: independent from the Render analytics tracker. -->
+    <script>
+      (function () {
+        if (navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true) return;
+        try {
+          if (localStorage.getItem('portfolioAnalyticsOptOut') === '1' ||
+              localStorage.getItem('portfolioAnalyticsV2-choice') === 'no') return;
+        } catch (_) {}
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function(){ window.dataLayer.push(arguments); };
+        window.gtag('js', new Date());
+        window.gtag('config', 'G-5ZSKXJ2036');
+        var tag = document.createElement('script');
+        tag.async = true;
+        tag.src = 'https://www.googletagmanager.com/gtag/js?id=G-5ZSKXJ2036';
+        document.head.appendChild(tag);
+      })();
+    </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Alvin Reji | Mechanical & Aerospace Engineer</title>
@@ -816,6 +833,6 @@
     <script src="assets/space-backgrounds.js?v=satellite-slew-1" defer></script>
     <script src="assets/portfolio-interactions.js?v=space-interactive-4" defer></script>
     <script src="assets/subtle-space.js?v=space-interactive-4" defer></script>
-    <script src="assets/portfolio-analytics.js?v=2.2" data-analytics-endpoint="https://analytics.alvinreji.com" data-google-analytics-id="G-5ZSKXJ2036" defer></script>
+    <script src="assets/portfolio-analytics.js?v=2.3" data-analytics-endpoint="https://analytics.alvinreji.com" defer></script>
 </body>
 </html>
