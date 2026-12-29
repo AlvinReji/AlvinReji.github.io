@@ -84,6 +84,26 @@
   addEventListener("scroll",()=>{if((press&&scrolled(press))||(completed&&scrolled(completed)))cancelGesture()},gestureOptions);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)cancelGesture()});
   addEventListener("portfolio-analytics-page",cancelGesture);
+  // Position relative to a structural element as well as the whole document.
+  // The trail contains only child indices and tag name, not text, URL, or form values.
+  function anchoredPoint(root,target,clientX,clientY,fx,fy){
+    let el=target.closest("a,button,img,h1,h2,h3,h4,p,li,[data-analytics-section],.project-card")||target;
+    if(!root.contains(el)||el===root)return null;
+    const bounds=el.getBoundingClientRect();
+    if(bounds.width<=0||bounds.height<=0||clientX<bounds.left||clientX>bounds.right||clientY<bounds.top||clientY>bounds.bottom)return null;
+    const trail=[];
+    for(let n=el;n!==root;){
+      const parent=n.parentElement;if(!parent||trail.length>=25)return null;
+      const i=Array.prototype.indexOf.call(parent.children,n);if(i<0)return null;
+      trail.unshift(i);n=parent;
+    }
+    const tag=el.localName;
+    if(!/^[a-z][a-z0-9-]{0,29}$/.test(tag))return null;
+    const detail="p1000a."+fx+"."+fy+"."+trail.join("-")+"."+tag;
+    if(detail.length>100)return null;
+    const quant=v=>Math.max(0,Math.min(999,Math.floor(v*1000)));
+    return {detail,x:quant((clientX-bounds.left)/bounds.width),y:quant((clientY-bounds.top)/bounds.height)};
+  }
   document.addEventListener("click",e=>{
     if(!enabled||privacy()||!e.isTrusted||excluded(e.target))return;
     const p=completed;completed=null;
@@ -97,7 +117,12 @@
       const root=p.root,r=modal()?root.getBoundingClientRect():{left:0,top:0};
       const x=e.clientX-r.left+root.scrollLeft,y=e.clientY-r.top+root.scrollTop;
       const w=Math.max(1,root.scrollWidth),h=Math.max(1,root.scrollHeight);
-      if(x>=0&&y>=0&&x<w&&y<h)enqueue("click","p1000",{x:Math.min(999,Math.floor(x/w*1000)),y:Math.min(999,Math.floor(y/h*1000))});
+      if(x>=0&&y>=0&&x<w&&y<h){
+        const fx=Math.min(999,Math.floor(x/w*1000)),fy=Math.min(999,Math.floor(y/h*1000));
+        const point=anchoredPoint(root,e.target,e.clientX,e.clientY,fx,fy);
+        if(point)enqueue("click",point.detail,{x:point.x,y:point.y});
+        else enqueue("click","p1000",{x:fx,y:fy});
+      }
     }
     flush();
   },true);
