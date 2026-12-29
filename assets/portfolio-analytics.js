@@ -1,5 +1,6 @@
 (() => {
   "use strict";
+  if(window.parent!==window && new URLSearchParams(location.search).get("analytics_preview")==="1")return;
   const script=document.currentScript;
   if(!script)return;
   const backend=new URL(script.dataset.analyticsEndpoint||script.src,location.href).origin, key="portfolioAnalyticsV2", id=()=>crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
