@@ -13,6 +13,8 @@ const seenKey='alvin-engineering-notebook-v1';
 try{if(sessionStorage.getItem(seenKey)){releasePending();return;}}catch(_){}
 if(!document.body||document.getElementById('engineering-notebook-intro')){releasePending();return;}
 const mobileIntro=matchMedia('(max-width: 768px) and (orientation: portrait)').matches;
+// Silent on mobile and touch-only tablets, including phones in landscape.
+const silentIntro=mobileIntro||matchMedia('(max-width: 768px)').matches||matchMedia('(hover: none) and (pointer: coarse)').matches;
 const root=document.createElement('div');
 root.id='engineering-notebook-intro';
 root.setAttribute('tabindex','-1');root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Engineering notebook introduction');
@@ -52,8 +54,8 @@ root.innerHTML=`<div class="nb-screen" aria-hidden="true"><div class="nb-scene">
 <canvas class="nb-flight-trail" aria-hidden="true"></canvas>
 <canvas class="nb-rocket-actor" width="164" height="600" aria-hidden="true"></canvas>
 </div>
-<audio class="nb-cinematic-audio" preload="auto" src="assets/${mobileIntro?'engineering-notebook-intro-mobile.mp3':'engineering-notebook-intro-hold.mp3'}?v=8"></audio>
-<div class="nb-controls"><button type="button" class="nb-sound" aria-pressed="true" aria-label="Mute introduction sound" title="Mute sound"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><g class="nb-sound-waves"><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></g><path class="nb-muted-mark" d="m16 9 5 6m0-6-5 6"/></svg></button><button type="button" class="nb-skip" aria-label="Skip introduction" title="Skip intro"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M6 4.5v15l12-7.5z" fill="currentColor"/><path d="M20 5v14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>`;
+${silentIntro?'':'<audio class="nb-cinematic-audio" preload="auto" src="assets/engineering-notebook-intro-hold.mp3?v=8"></audio>'}
+<div class="nb-controls">${silentIntro?'':'<button type="button" class="nb-sound" aria-pressed="true" aria-label="Mute introduction sound" title="Mute sound"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><g class="nb-sound-waves"><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></g><path class="nb-muted-mark" d="m16 9 5 6m0-6-5 6"/></svg></button>'}<button type="button" class="nb-skip" aria-label="Skip introduction" title="Skip intro"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M6 4.5v15l12-7.5z" fill="currentColor"/><path d="M20 5v14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>`;
 const $=s=>root.querySelector(s);
 const screen=$('.nb-screen'),scene=$('.nb-scene'),world=$('.nb-world'),book=$('.nb-book'),cover=$('.nb-cover'),
  turn=$('.nb-turn'),systems=$('.nb-systems'),review=$('.nb-review'),left=$('.nb-satellite'),right=$('.nb-airfoil'),
@@ -61,22 +63,12 @@ const screen=$('.nb-screen'),scene=$('.nb-scene'),world=$('.nb-world'),book=$('.
  soundToggle=$('.nb-sound'),skipToggle=$('.nb-skip'),rocketInk=$('.nb-rocket-ink');
 // Hold a fully painted closed notebook before the existing page-turn timeline.
 const dur=mobileIntro?5100:7600,coverHold=mobileIntro?1300:500,totalDur=dur+coverHold,audioRate=1;
-// Portrait has its own sound mix at the exact visual cue times; desktop retains its soundtrack.
-const audioLead=2,audioOffset=mobileIntro?0:audioLead-coverHold/1000,audioEnd=mobileIntro?totalDur/1000:audioLead+7.6;
-let lastAudioCheck=-Infinity;
+// Desktop retains the existing soundtrack; mobile never creates or fetches an audio element.
+const audioLead=2,audioOffset=silentIntro?0:audioLead-coverHold/1000,audioEnd=audioLead+7.6;
 function expectedAudioTime(now=performance.now()){
  return Math.min(audioEnd,audioOffset+(started!==null?Math.max(0,(now-started)/1000):0));
 }
-function checkMobileAudioSync(now){
- if(!mobileIntro||!soundEnabled||autoplayBlocked||cinematicAudio.paused||cinematicAudio.seeking||cinematicAudio.readyState<2||now-lastAudioCheck<500)return;
- lastAudioCheck=now;
- const target=expectedAudioTime(now);
- // Correct only meaningful drift, without interrupting playback with continual seeking.
- if(Math.abs(cinematicAudio.currentTime-target)>.14){
-  try{cinematicAudio.currentTime=target;}catch(_){}
- }
-}
-let current=0,sourceFade=0,raf=0,watchdog=0,started=null,firstPaint=false,ended=false,soundEnabled=true,soundAttempt=0,autoplayBlocked=false,backgroundResumed=false,sceneGone=false,sheetsSettled=false;
+let current=0,sourceFade=0,raf=0,watchdog=0,started=null,firstPaint=false,ended=false,soundEnabled=!silentIntro,soundAttempt=0,autoplayBlocked=false,backgroundResumed=false,sceneGone=false,sheetsSettled=false;
 const priorFocus=document.activeElement,changedInert=[];let bodyObserver=null;
 let viewport={w:0,h:0,sc:1},landing=null;
 function resumeBackground(){if(backgroundResumed)return;backgroundResumed=true;html.classList.add('engineering-notebook-revealing');window.dispatchEvent(new Event('engineering-notebook-resume'));}
@@ -84,7 +76,7 @@ function measure(){const box=screen.getBoundingClientRect(),w=box.width,h=box.he
 
 function finish(){
  if(ended)return;ended=true;cancelAnimationFrame(raf);clearTimeout(watchdog);
- cinematicAudio.pause();mobileSheets.clear();bodyObserver?.disconnect();scene.style.display='none';root.remove();releasePending();html.classList.remove('engineering-notebook-playing');resumeBackground();html.classList.remove('engineering-notebook-revealing');
+ cinematicAudio?.pause();mobileSheets.clear();bodyObserver?.disconnect();scene.style.display='none';root.remove();releasePending();html.classList.remove('engineering-notebook-playing');resumeBackground();html.classList.remove('engineering-notebook-revealing');
  for(const el of changedInert)el.inert=false;
  document.removeEventListener('keydown',keyHandler,true);
  window.removeEventListener('pagehide',finish);window.removeEventListener('resize',measure);
@@ -94,17 +86,18 @@ function finish(){
 function preferenceChanged(){if(reduced.matches||forced.matches)finish();}
 function keyHandler(e){
  if(e.key==='Escape'){e.preventDefault();finish();return;}
- if(e.key==='Tab'){e.preventDefault();const next=document.activeElement===soundToggle?skipToggle:document.activeElement===skipToggle?soundToggle:e.shiftKey?skipToggle:soundToggle;next.focus({preventScroll:true});return;}
+ if(e.key==='Tab'){e.preventDefault();const next=!soundToggle?skipToggle:document.activeElement===soundToggle?skipToggle:document.activeElement===skipToggle?soundToggle:e.shiftKey?skipToggle:soundToggle;next.focus({preventScroll:true});return;}
  if(['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' '].includes(e.key)&&!(e.key===' '&&root.contains(e.target)&&e.target instanceof HTMLButtonElement))e.preventDefault();
 }
 function updateSound(on,blocked=false){
+ if(silentIntro||!cinematicAudio||!soundToggle)return;
  soundEnabled=on;autoplayBlocked=blocked;cinematicAudio.muted=!on;
  soundToggle.setAttribute('aria-pressed',String(on));soundToggle.setAttribute('data-blocked',String(blocked));
  const label=blocked?'Start sound (browser requires a click)':on?'Mute introduction sound':'Enable introduction sound';
  soundToggle.setAttribute('aria-label',label);soundToggle.title=blocked?'Click to play sound':on?'Mute sound':'Enable sound';
 }
 function enableSound(){
- if(ended)return;const attempt=++soundAttempt;updateSound(true,false);
+ if(ended||silentIntro||!cinematicAudio||!soundToggle)return;const attempt=++soundAttempt;updateSound(true,false);
  const elapsed=expectedAudioTime();
  try{cinematicAudio.playbackRate=audioRate;}catch(_){}
  try{cinematicAudio.currentTime=Math.min(audioEnd,elapsed);}catch(_){}
@@ -112,18 +105,18 @@ function enableSound(){
  Promise.resolve(promise).then(()=>{
    if(ended||attempt!==soundAttempt){if(ended||!soundEnabled)cinematicAudio.pause();return;}
    const now=expectedAudioTime();
-   try{if(Math.abs(cinematicAudio.currentTime-now)>(mobileIntro?.075:.18))cinematicAudio.currentTime=Math.min(audioEnd,now)}catch(_){}
+   try{if(Math.abs(cinematicAudio.currentTime-now)>.18)cinematicAudio.currentTime=Math.min(audioEnd,now)}catch(_){}
    updateSound(true,false);
  }).catch(()=>{if(!ended&&attempt===soundAttempt)updateSound(true,true);});
 }
-soundToggle.addEventListener('click',()=>{
+soundToggle?.addEventListener('click',()=>{
  if(autoplayBlocked||!soundEnabled)enableSound();
  else{soundAttempt++;cinematicAudio.pause();updateSound(false);}
 });
 // A genuine click anywhere in the intro unlocks sound if the browser blocked autoplay.
 // Never pause the visuals waiting for sound permission.
 skipToggle.addEventListener('click',finish);
-root.addEventListener('click',e=>{if(!ended&&autoplayBlocked&&soundEnabled&&!soundToggle.contains(e.target)&&!skipToggle.contains(e.target))enableSound();});
+root.addEventListener('click',e=>{if(!silentIntro&&!ended&&autoplayBlocked&&soundEnabled&&soundToggle&&!soundToggle.contains(e.target)&&!skipToggle.contains(e.target))enableSound();});
 root.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
 root.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 const clamp=x=>Math.max(0,Math.min(1,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t;
@@ -947,7 +940,6 @@ try{
    }
    const t=clamp((now-started-coverHold)/dur);
    draw(t);
-   if(t<1)checkMobileAudioSync(now);
    if(t<1)raf=requestAnimationFrame(frame);else finish();
   }catch(err){console.warn('Notebook intro skipped:',err);finish();}
  }
