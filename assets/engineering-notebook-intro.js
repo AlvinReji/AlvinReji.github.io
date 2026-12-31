@@ -52,12 +52,12 @@ root.innerHTML=`<div class="nb-screen" aria-hidden="true"><div class="nb-scene">
 <canvas class="nb-rocket-actor" width="164" height="600" aria-hidden="true"></canvas>
 </div>
 <audio class="nb-cinematic-audio" preload="auto" src="assets/engineering-notebook-intro.mp3?v=3"></audio>
-<div class="nb-controls"><button type="button" class="nb-sound" aria-pressed="true" aria-label="Mute introduction sound" title="Mute sound"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><g class="nb-sound-waves"><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></g><path class="nb-muted-mark" d="m16 9 5 6m0-6-5 6"/></svg></button></div>`;
+<div class="nb-controls"><button type="button" class="nb-sound" aria-pressed="true" aria-label="Mute introduction sound" title="Mute sound"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><g class="nb-sound-waves"><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></g><path class="nb-muted-mark" d="m16 9 5 6m0-6-5 6"/></svg></button><button type="button" class="nb-skip" aria-label="Skip introduction" title="Skip intro"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M6 4.5v15l12-7.5z" fill="currentColor"/><path d="M20 5v14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>`;
 const $=s=>root.querySelector(s);
 const screen=$('.nb-screen'),scene=$('.nb-scene'),world=$('.nb-world'),book=$('.nb-book'),cover=$('.nb-cover'),
  turn=$('.nb-turn'),systems=$('.nb-systems'),review=$('.nb-review'),left=$('.nb-satellite'),right=$('.nb-airfoil'),
  curlCanvas=$('.nb-page-curl'),actor=$('.nb-rocket-actor'),trail=$('.nb-flight-trail'),cinematicAudio=$('.nb-cinematic-audio'),
- soundToggle=$('.nb-sound'),rocketInk=$('.nb-rocket-ink');
+ soundToggle=$('.nb-sound'),skipToggle=$('.nb-skip'),rocketInk=$('.nb-rocket-ink');
 const dur=7600;let current=0,sourceFade=0,raf=0,watchdog=0,started=0,ended=false,soundEnabled=true,soundAttempt=0,autoplayBlocked=false,backgroundResumed=false,sceneGone=false;
 const priorFocus=document.activeElement,changedInert=[];let bodyObserver=null;
 let viewport={w:0,h:0,sc:1},landing=null;
@@ -76,7 +76,7 @@ function finish(){
 function preferenceChanged(){if(reduced.matches||forced.matches)finish();}
 function keyHandler(e){
  if(e.key==='Escape'){e.preventDefault();finish();return;}
- if(e.key==='Tab'){e.preventDefault();soundToggle.focus({preventScroll:true});return;}
+ if(e.key==='Tab'){e.preventDefault();const next=document.activeElement===soundToggle?skipToggle:document.activeElement===skipToggle?soundToggle:e.shiftKey?skipToggle:soundToggle;next.focus({preventScroll:true});return;}
  if(['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' '].includes(e.key)&&!(e.key===' '&&root.contains(e.target)&&e.target instanceof HTMLButtonElement))e.preventDefault();
 }
 function updateSound(on,blocked=false){
@@ -103,7 +103,8 @@ soundToggle.addEventListener('click',()=>{
 });
 // A genuine click anywhere in the intro unlocks sound if the browser blocked autoplay.
 // Never pause the visuals waiting for sound permission.
-root.addEventListener('click',e=>{if(autoplayBlocked&&soundEnabled&&!soundToggle.contains(e.target))enableSound();});
+skipToggle.addEventListener('click',finish);
+root.addEventListener('click',e=>{if(!ended&&autoplayBlocked&&soundEnabled&&!soundToggle.contains(e.target)&&!skipToggle.contains(e.target))enableSound();});
 root.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
 root.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 const clamp=x=>Math.max(0,Math.min(1,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t;
