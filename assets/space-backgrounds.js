@@ -553,7 +553,7 @@
   });
   function tick(now){
     pending=0;
-    if(document.hidden||media.matches)return;
+    if(document.hidden||media.matches||(document.documentElement.classList.contains('engineering-notebook-pending')||(document.documentElement.classList.contains('engineering-notebook-playing')&&!document.documentElement.classList.contains('engineering-notebook-revealing'))))return;
     if(now-lastFrame>=(compact.matches?67:40)){
       const dt=Math.min(.1, (now-(lastFrame||now))/1000);
       sceneList.forEach(s=>{if(s.visible){
@@ -575,7 +575,7 @@
     }
     if(sceneList.some(s=>s.visible))pending=requestAnimationFrame(tick);
   }
-  function schedule(){if(!pending&&!document.hidden&&!media.matches&&sceneList.some(s=>s.visible)){lastFrame=0;pending=requestAnimationFrame(tick);}}
+  function schedule(){if(!pending&&!document.hidden&&!media.matches&&!(document.documentElement.classList.contains('engineering-notebook-pending')||(document.documentElement.classList.contains('engineering-notebook-playing')&&!document.documentElement.classList.contains('engineering-notebook-revealing')))&&sceneList.some(s=>s.visible)){lastFrame=0;pending=requestAnimationFrame(tick);}}
   function refresh(){sceneList.forEach(render);if(media.matches&&pending){cancelAnimationFrame(pending);pending=0;}else schedule();}
   sceneList.forEach(render);
   if('IntersectionObserver' in window){
@@ -584,5 +584,6 @@
   }else{sceneList.forEach(s=>s.visible=true);schedule();}
   new MutationObserver(refresh).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&pending){cancelAnimationFrame(pending);pending=0;}else schedule();});
+  window.addEventListener('engineering-notebook-resume',schedule);
   if(media.addEventListener)media.addEventListener('change',refresh);
 })();

@@ -1,18 +1,20 @@
 /* Engineering notebook entrance — isolated progressive enhancement. */
 (() => {
 'use strict';
+const html=document.documentElement;
+const releasePending=()=>html.classList.remove('engineering-notebook-pending');
 const query=new URLSearchParams(location.search);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const forced=matchMedia('(forced-colors: active)');
 const nav=performance.getEntriesByType?.('navigation')?.[0];
-if(window.parent!==window||query.get('analytics_preview')==='1'||reduced.matches||forced.matches||
-   (location.hash&&location.hash!=='#home')||nav?.type==='back_forward'||window.scrollY>8)return;
+if(window.__engineeringNotebookTimedOut||window.parent!==window||query.get('analytics_preview')==='1'||reduced.matches||forced.matches||
+   (location.hash&&location.hash!=='#home')||nav?.type==='back_forward'||window.scrollY>8){releasePending();return;}
 const seenKey='alvin-engineering-notebook-v1';
-try{if(sessionStorage.getItem(seenKey))return;}catch(_){}
-if(!document.body||document.getElementById('engineering-notebook-intro'))return;
+try{if(sessionStorage.getItem(seenKey)){releasePending();return;}}catch(_){}
+if(!document.body||document.getElementById('engineering-notebook-intro')){releasePending();return;}
 const root=document.createElement('div');
 root.id='engineering-notebook-intro';
-root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Engineering notebook introduction');
+root.setAttribute('tabindex','-1');root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Engineering notebook introduction');
 root.setAttribute('data-analytics-private','');
 root.innerHTML=`<div class="nb-screen" aria-hidden="true"><div class="nb-scene"><div class="nb-world">
       <div class="nb-desk"><div class="nb-pencil"><i></i></div><div class="nb-light"></div></div>
@@ -20,7 +22,7 @@ root.innerHTML=`<div class="nb-screen" aria-hidden="true"><div class="nb-scene">
         <div class="nb-page-stack"></div>
         <div class="nb-right nb-paper">
           <div class="nb-page-label"><span>MECHANICAL DESIGN</span></div>
-          <canvas class="nb-drawing nb-airfoil" width="1120" height="1520" aria-hidden="true"></canvas>
+          <canvas class="nb-drawing nb-airfoil" width="560" height="760" aria-hidden="true"></canvas>
         </div>
         <div class="nb-cover">
           <div class="nb-front">
@@ -30,59 +32,65 @@ root.innerHTML=`<div class="nb-screen" aria-hidden="true"><div class="nb-scene">
           </div>
           <div class="nb-back nb-paper">
             <div class="nb-page-label"><span>SYSTEMS ENGINEERING</span></div>
-            <canvas class="nb-drawing nb-systems" width="1120" height="1520" role="img" aria-label="Systems V-model, engineering requirements and verification traceability matrix"></canvas>
+            <canvas class="nb-drawing nb-systems" width="560" height="760" role="img" aria-label="Systems V-model, engineering requirements and verification traceability matrix"></canvas>
           </div>
         </div>
         <div class="nb-turn">
           <div class="nb-turn-front nb-paper">
             <div class="nb-page-label"><span>DESIGN &amp; VERIFICATION</span></div>
-            <canvas class="nb-drawing nb-review" width="1120" height="1520" role="img" aria-label="Trade study, force analysis, testing and procurement checklist"></canvas>
+            <canvas class="nb-drawing nb-review" width="560" height="760" role="img" aria-label="Trade study, force analysis, testing and procurement checklist"></canvas>
           </div>
           <div class="nb-turn-back nb-paper">
             <div class="nb-page-label"><span>AEROSPACE SYSTEMS</span></div>
-            <canvas class="nb-drawing nb-satellite" width="1120" height="1520" aria-hidden="true"></canvas>
+            <canvas class="nb-drawing nb-satellite" width="560" height="760" aria-hidden="true"></canvas><canvas class="nb-drawing nb-rocket-ink" width="560" height="760" aria-hidden="true"></canvas>
           </div>
         </div>
-        <canvas class="nb-page-curl" width="1360" height="1160" aria-hidden="true"></canvas>
+        <canvas class="nb-page-curl" width="850" height="725" aria-hidden="true"></canvas>
       </div>
     </div></div>
 <canvas class="nb-flight-trail" aria-hidden="true"></canvas>
 <canvas class="nb-rocket-actor" width="164" height="600" aria-hidden="true"></canvas>
 </div>
-<audio class="nb-cinematic-audio" preload="none" src="assets/engineering-notebook-intro.mp3"></audio>
-<div class="nb-controls"><button type="button" class="nb-sound" aria-pressed="false">Enable sound</button><button type="button" class="nb-skip">Skip intro</button></div>`;
+<audio class="nb-cinematic-audio" preload="auto" src="assets/engineering-notebook-intro.mp3"></audio>
+<div class="nb-controls"><button type="button" class="nb-sound" aria-pressed="true" aria-label="Mute introduction sound" title="Mute sound"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><g class="nb-sound-waves"><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></g><path class="nb-muted-mark" d="m16 9 5 6m0-6-5 6"/></svg></button></div>`;
 const $=s=>root.querySelector(s);
 const screen=$('.nb-screen'),scene=$('.nb-scene'),world=$('.nb-world'),book=$('.nb-book'),cover=$('.nb-cover'),
  turn=$('.nb-turn'),systems=$('.nb-systems'),review=$('.nb-review'),left=$('.nb-satellite'),right=$('.nb-airfoil'),
  curlCanvas=$('.nb-page-curl'),actor=$('.nb-rocket-actor'),trail=$('.nb-flight-trail'),cinematicAudio=$('.nb-cinematic-audio'),
- soundToggle=$('.nb-sound'),skip=$('.nb-skip');
-const dur=7600;let current=0,sourceFade=0,raf=0,watchdog=0,started=0,ended=false,soundEnabled=false;
+ soundToggle=$('.nb-sound'),rocketInk=$('.nb-rocket-ink');
+const dur=7600;let current=0,sourceFade=0,raf=0,watchdog=0,started=0,ended=false,soundEnabled=true,soundAttempt=0,backgroundResumed=false;
 const priorFocus=document.activeElement,changedInert=[];
+let viewport={w:0,h:0,sc:1},landing=null;
+function resumeBackground(){if(backgroundResumed)return;backgroundResumed=true;html.classList.add('engineering-notebook-revealing');window.dispatchEvent(new Event('engineering-notebook-resume'));}
+function measure(){const box=screen.getBoundingClientRect(),w=box.width,h=box.height;viewport={w,h,sc:Math.min(w/675,h/540)};landing=null;}
+
 function finish(){
  if(ended)return;ended=true;cancelAnimationFrame(raf);clearTimeout(watchdog);
- cinematicAudio.pause();root.remove();document.documentElement.classList.remove('engineering-notebook-playing');
+ cinematicAudio.pause();root.remove();releasePending();html.classList.remove('engineering-notebook-playing');resumeBackground();html.classList.remove('engineering-notebook-revealing');
  for(const el of changedInert)el.inert=false;
  document.removeEventListener('keydown',keyHandler,true);
- window.removeEventListener('pagehide',finish);
+ window.removeEventListener('pagehide',finish);window.removeEventListener('resize',measure);
  reduced.removeEventListener?.('change',preferenceChanged);forced.removeEventListener?.('change',preferenceChanged);
  if(priorFocus instanceof HTMLElement&&priorFocus!==document.body&&priorFocus.isConnected)priorFocus.focus({preventScroll:true});
 }
 function preferenceChanged(){if(reduced.matches||forced.matches)finish();}
 function keyHandler(e){
  if(e.key==='Escape'){e.preventDefault();finish();return;}
- if(e.key==='Tab'){e.preventDefault();(document.activeElement===skip?soundToggle:skip).focus({preventScroll:true});return;}
+ if(e.key==='Tab'){e.preventDefault();soundToggle.focus({preventScroll:true});return;}
  if(['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' '].includes(e.key)&&!(e.key===' '&&root.contains(e.target)&&e.target instanceof HTMLButtonElement))e.preventDefault();
 }
-function updateSound(on){soundEnabled=on;cinematicAudio.muted=!on;soundToggle.textContent=on?'Sound on':'Enable sound';soundToggle.setAttribute('aria-pressed',String(on));}
+function updateSound(on){
+ soundEnabled=on;cinematicAudio.muted=!on;soundToggle.setAttribute('aria-pressed',String(on));
+ const label=on?'Mute introduction sound':'Enable introduction sound';
+ soundToggle.setAttribute('aria-label',label);soundToggle.title=on?'Mute sound':'Enable sound';
+}
 function enableSound(){
- if(ended)return;
- cinematicAudio.muted=false;
+ if(ended)return;const attempt=++soundAttempt;updateSound(true);
  try{cinematicAudio.currentTime=Math.min(dur/1000,Math.max(0,(performance.now()-started)/1000));}catch(_){}
  let promise;try{promise=cinematicAudio.play()}catch(_){updateSound(false);return;}
- Promise.resolve(promise).then(()=>{if(ended){cinematicAudio.pause();return;}updateSound(true)}).catch(()=>{if(!ended)updateSound(false)});
+ Promise.resolve(promise).then(()=>{if(ended||attempt!==soundAttempt){if(ended)cinematicAudio.pause();return;}const elapsed=(performance.now()-started)/1000;try{if(Math.abs(cinematicAudio.currentTime-elapsed)>.18)cinematicAudio.currentTime=Math.min(dur/1000,elapsed)}catch(_){}updateSound(true)}).catch(()=>{if(!ended&&attempt===soundAttempt)updateSound(false)});
 }
-soundToggle.addEventListener('click',()=>{if(soundEnabled){cinematicAudio.pause();updateSound(false)}else enableSound();});
-skip.addEventListener('click',finish);
+soundToggle.addEventListener('click',()=>{if(soundEnabled){soundAttempt++;cinematicAudio.pause();updateSound(false)}else enableSound();});
 root.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
 root.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 const clamp=x=>Math.max(0,Math.min(1,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t;
@@ -418,10 +426,21 @@ checkbox(j,14,336,'Call vendor: quote, certs, lead time');
 checkbox(j,14,347,'Order Al stock, fasteners & thermal straps');
 checkbox(j,14,358,'Update BOM rev B / schedule chamber / TRR');
 const lastRender=new WeakMap();
-function renderOps(canvas,ops,p,color='#262626',transform=null){const key=p+'|'+(canvas===left?sourceFade:0);if(lastRender.get(canvas)===key)return;lastRender.set(canvas,key);let g=canvas.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height);if(transform)g.setTransform(...transform);else g.scale(canvas.width/280,canvas.height/380);g.lineCap='round';g.lineJoin='round';let f=p*ops.length;
-for(let i=0;i<ops.length;i++){let t=clamp(f-i);if(t<=0)break;const o=ops[i];g.strokeStyle=color;g.fillStyle=color;g.lineWidth=o.w||.65;g.globalAlpha=o.rocket?1-sourceFade:1;g.setLineDash(o.dash?[4,2,1,2]:[]);
-if(o.type==='l'){g.beginPath();g.moveTo(o.x,o.y);g.lineTo(mix(o.x,o.X,t),mix(o.y,o.Y,t));g.stroke()}else if(o.type==='e'){g.beginPath();g.ellipse(o.x,o.y,o.rx,o.ry,0,0,Math.PI*2*t);g.stroke()}else if(o.type==='f'){g.globalAlpha=t;g.beginPath();o.pts.forEach(([x,y],j)=>j?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=o.fill;g.fill();g.stroke();}else if(o.type==='balloon'){g.globalAlpha=t;g.beginPath();g.arc(o.x,o.y,5,0,Math.PI*2);g.fillStyle='#f4f4f1';g.fill();g.strokeStyle=color;g.lineWidth=.65;g.stroke();g.fillStyle=color;g.font='700 6.5px Inter, Arial, sans-serif';g.textAlign='center';g.fillText(String(o.n),o.x,o.y+2.25);g.textAlign='left';}else{g.globalAlpha=t;g.font=(o.bold?'700 ':'400 ')+o.n+'px '+(o.hand?'Caveat, cursive':'Inter, Arial, sans-serif');g.textAlign=o.align||'left';if(o.knockout){const tw=g.measureText(o.s).width;g.fillStyle='#f4f4f1';g.fillRect(o.align==='center'?o.x-tw/2-1:o.x-1,o.y-o.n-1,tw+2,o.n+2);g.fillStyle=color;}g.fillText(o.s,o.x,o.y);g.textAlign='left';}}
-g.setLineDash([]);g.globalAlpha=1;}
+function renderOps(canvas,ops,p,color='#262626'){
+ const n=Math.min(ops.length,Math.floor(p*ops.length));
+ const previous=lastRender.get(canvas)||0;if(n===previous)return;
+ let start=previous;
+ const g=canvas.getContext('2d'),rg=canvas===left?rocketInk.getContext('2d'):null;
+ if(n<previous){g.clearRect(0,0,canvas.width,canvas.height);if(rg)rg.clearRect(0,0,rocketInk.width,rocketInk.height);start=0;}
+ for(const ctx of [g,rg])if(ctx){ctx.setTransform(canvas.width/280,0,0,canvas.height/380,0,0);ctx.lineCap='round';ctx.lineJoin='round';}
+ for(let i=start;i<n;i++){
+ const o=ops[i],t=1;const ctx=rg&&o.rocket?rg:g;
+ ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=o.w||.65;ctx.globalAlpha=1;ctx.setLineDash(o.dash?[4,2,1,2]:[]);
+ if(o.type==='l'){ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(mix(o.x,o.X,t),mix(o.y,o.Y,t));ctx.stroke()}else if(o.type==='e'){ctx.beginPath();ctx.ellipse(o.x,o.y,o.rx,o.ry,0,0,Math.PI*2*t);ctx.stroke()}else if(o.type==='f'){ctx.globalAlpha=t;ctx.beginPath();o.pts.forEach(([x,y],j)=>j?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=o.fill;ctx.fill();ctx.stroke();}else if(o.type==='balloon'){ctx.globalAlpha=t;ctx.beginPath();ctx.arc(o.x,o.y,5,0,Math.PI*2);ctx.fillStyle='#f4f4f1';ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=.65;ctx.stroke();ctx.fillStyle=color;ctx.font='700 6.5px Inter, Arial, sans-serif';ctx.textAlign='center';ctx.fillText(String(o.n),o.x,o.y+2.25);ctx.textAlign='left';}else{ctx.globalAlpha=t;ctx.font=(o.bold?'700 ':'400 ')+o.n+'px '+(o.hand?'Caveat, cursive':'Inter, Arial, sans-serif');ctx.textAlign=o.align||'left';if(o.knockout){const tw=ctx.measureText(o.s).width;ctx.fillStyle='#f4f4f1';ctx.fillRect(o.align==='center'?o.x-tw/2-1:o.x-1,o.y-o.n-1,tw+2,o.n+2);ctx.fillStyle=color;}ctx.fillText(o.s,o.x,o.y);ctx.textAlign='left';}
+ }
+ for(const ctx of [g,rg])if(ctx){ctx.setLineDash([]);ctx.globalAlpha=1;}
+ lastRender.set(canvas,n);
+}
 const pixelRocket=(()=>{
 const W=74, B=24, BH=82, TH=150;
 const PALETTE={
@@ -567,7 +586,13 @@ function rocketPaint(morph,flame){
 }
 function flightPoint(p,w,h,sc){
  const sp=1.18,srcX=w*.5+(254-480)*sc*sp,srcY=h*.5+(276-270)*sc*sp;
- const realRail=document.getElementById('chopstick-rocket');const r=realRail?.getBoundingClientRect();const usable=r&&r.width>0&&!realRail.classList.contains('is-unavailable');const scale=usable?r.width/74:Math.min(1,w/960)*.6;const tx=usable?r.left+r.width/2:w-26*scale-6,finalH=100*scale,endY=(usable?r.top:70)+56*scale;
+ if(!landing){
+ const realRail=document.getElementById('chopstick-rocket'),r=realRail?.getBoundingClientRect();
+ const usable=r&&r.width>0&&!realRail.classList.contains('is-unavailable');
+ const scale=usable?r.width/74:Math.min(1,w/960)*.6;
+ landing={tx:usable?r.left+r.width/2:w-26*scale-6,finalH:100*scale,endY:(usable?r.top:70)+56*scale};
+ }
+ const {tx,finalH,endY}=landing;
  // Upright departure, long shallow arc, and an upright soft arrival.
  const x=mix(srcX,tx,smooth(p));
  const arc=Math.sin(Math.PI*p);
@@ -577,11 +602,11 @@ function flightPoint(p,w,h,sc){
  return{x,y,rotation,H,finalH,endY,tx};
 }
 function drawTrail(p,w,h,sc){
- const device=Math.min(window.devicePixelRatio||1,2),W=Math.round(w*device),H=Math.round(h*device);if(trail.width!==W||trail.height!==H){trail.width=W;trail.height=H}
+ const device=1,W=Math.round(w*device),H=Math.round(h*device);if(trail.width!==W||trail.height!==H){trail.width=W;trail.height=H}
  const g=trail.getContext('2d');g.setTransform(device,0,0,device,0,0);g.clearRect(0,0,w,h);if(p<=0||p>=1)return;
  const alpha=Math.sin(Math.PI*p),span=Math.min(.30,p);g.lineCap='round';g.lineJoin='round';
- for(let i=0;i<26;i++){let a=p-span+span*i/26,b=p-span+span*(i+1)/26;let A=flightPoint(a,w,h,sc),B=flightPoint(b,w,h,sc),op=(i/26)*alpha;
- g.strokeStyle='rgba(59,130,246,'+(op*.38)+')';g.lineWidth=8*(i/26)+1;g.beginPath();g.moveTo(A.x-Math.sin(A.rotation*Math.PI/180)*A.H*.40,A.y+Math.cos(A.rotation*Math.PI/180)*A.H*.40);g.lineTo(B.x-Math.sin(B.rotation*Math.PI/180)*B.H*.40,B.y+Math.cos(B.rotation*Math.PI/180)*B.H*.40);g.stroke();
+ for(let i=0;i<16;i++){let a=p-span+span*i/16,b=p-span+span*(i+1)/16;let A=flightPoint(a,w,h,sc),B=flightPoint(b,w,h,sc),op=(i/16)*alpha;
+ g.strokeStyle='rgba(59,130,246,'+(op*.38)+')';g.lineWidth=8*(i/16)+1;g.beginPath();g.moveTo(A.x-Math.sin(A.rotation*Math.PI/180)*A.H*.40,A.y+Math.cos(A.rotation*Math.PI/180)*A.H*.40);g.lineTo(B.x-Math.sin(B.rotation*Math.PI/180)*B.H*.40,B.y+Math.cos(B.rotation*Math.PI/180)*B.H*.40);g.stroke();
  g.strokeStyle='rgba(172,223,255,'+(op*.8)+')';g.lineWidth=2;g.beginPath();g.moveTo(A.x-Math.sin(A.rotation*Math.PI/180)*A.H*.40,A.y+Math.cos(A.rotation*Math.PI/180)*A.H*.40);g.lineTo(B.x-Math.sin(B.rotation*Math.PI/180)*B.H*.40,B.y+Math.cos(B.rotation*Math.PI/180)*B.H*.40);g.stroke();}
 }
 
@@ -605,7 +630,7 @@ function updateSheetFace(tex,drawing,title){
  g.strokeStyle='#adadab';g.strokeRect(.25,.25,279.5,379.5);
 }
 const curlFront=sheetFace(review,'DESIGN & VERIFICATION'),curlBack=sheetFace(left,'AEROSPACE SYSTEMS');
-const STRIPS=24,ROWS=4,PAGE_W=280,PAGE_H=380;
+const STRIPS=16,ROWS=2,PAGE_W=280,PAGE_H=380;
 // A continuous inextensible paper surface: integrate the local bending
 // angle across the sheet instead of rotating an entire rigid plane.
 function curlMesh(p){
@@ -645,18 +670,23 @@ function drawTexTriangle(g,tex,p0,p1,p2,back){
  const expanded=pts.map(q=>{const dx=q.x-cx,dy=q.y-cy,len=Math.hypot(dx,dy)||1;return{x:q.x+.70*dx/len,y:q.y+.70*dy/len};});
  g.save();traceQuad(g,expanded);g.clip();g.transform(a,b,c,d,e,f);const minX=Math.max(0,Math.min(u0,u1,u2)-4),maxX=Math.min(PAGE_W,Math.max(u0,u1,u2)+4),minY=Math.max(0,Math.min(v0,v1,v2)-4),maxY=Math.min(PAGE_H,Math.max(v0,v1,v2)+4);g.drawImage(tex,minX*2,minY*2,(maxX-minX)*2,(maxY-minY)*2,minX,minY,maxX-minX,maxY-minY);g.restore();
 }
+let lastCurl=-1;
 function drawPageCurl(p){
  const active=p>.001&&p<.999;
  turn.style.visibility=active?'hidden':'visible';curlCanvas.style.opacity=active?'1':'0';
- if(!active)return;
- updateSheetFace(curlFront,review,'DESIGN & VERIFICATION');
+ if(!active){lastCurl=-1;return;}
+ // Update the deformed mesh at up to 30 fps; all camera transforms remain RAF-driven.
+ const frame=Math.floor(current*dur/(viewport.w<700?33:16.5));if(frame===lastCurl)return;lastCurl=frame;
+ if(!curlFront.ready){updateSheetFace(curlFront,review,'DESIGN & VERIFICATION');curlFront.ready=true;}
  updateSheetFace(curlBack,left,'AEROSPACE SYSTEMS');
- const g=curlCanvas.getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,680,580);
+ if(rocketInk)curlBack.getContext('2d').drawImage(rocketInk,0,0,280,380);
+ const g=curlCanvas.getContext('2d');g.setTransform(1.25,0,0,1.25,0,0);g.clearRect(0,0,680,580);
  const mesh=curlMesh(p),lift=Math.sin(Math.PI*p);
  // A soft moving shadow establishes the lifted paper's separation from the lower spread.
- g.save();g.fillStyle='rgba(0,0,0,'+(.18*lift)+')';g.shadowColor='rgba(0,0,0,'+(.33*lift)+')';g.shadowBlur=18*lift;
+ g.save();
  const tip=mesh[Math.floor(ROWS/2)][STRIPS],shadowX=tip.x;
- g.beginPath();g.ellipse((340+shadowX)*.5+8,290+10*lift,Math.max(9,Math.abs(shadowX-340)*.48),181,0,0,Math.PI*2);g.fill();g.restore();
+ g.translate((340+shadowX)*.5+8,290+10*lift);g.scale(Math.max(9,Math.abs(shadowX-340)*.48),181);
+ const shadow=g.createRadialGradient(0,0,.2,0,0,1);shadow.addColorStop(0,'rgba(0,0,0,'+(.26*lift)+')');shadow.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=shadow;g.fillRect(-1,-1,2,2);g.restore();
  // Painter's ordering in depth allows the curled tip to occlude the earlier fold.
  const cells=[];
  for(let iy=0;iy<ROWS;iy++)for(let ix=0;ix<STRIPS;ix++){
@@ -679,18 +709,18 @@ function drawPageCurl(p){
 }
 
 function draw(t){
- current=t;const box=screen.getBoundingClientRect();if(!box.width||!box.height)return;
- const w=box.width,h=box.height,sc=Math.min(w/675,h/540);
+ current=t;const {w,h,sc}=viewport;if(!w||!h)return;
  const opening=smooth(t/.135),planDraw=smooth((t-.08)/.18),flipRaw=clamp((t-.325)/.125),flip=flipRaw*flipRaw*(3-2*flipRaw),drawing=smooth((t-.40)/.21),launch=clamp((t-.66)/.32),push=smooth((t-.70)/.28);
  const spread=1+.18*smooth((t-.13)/.15),zoom=mix(spread,2.20,push),dx=-75*push*zoom;
  world.style.transform='translate(-50%, -50%) scale('+sc+') translateX('+dx+'px) scale('+zoom+')';
  book.style.left=mix(340,480,opening)+'px';book.style.transform='rotateZ('+mix(-7,0,opening)+'deg)';
  cover.style.transform='rotateY('+(-180*opening)+'deg)';turn.style.zIndex=opening>.99?'6':'4';turn.style.transform='rotateY('+(-180*flip)+'deg)';
- sourceFade=smooth((t-.66)/.045);renderOps(systems,v,planDraw);renderOps(review,j,smooth((t-.095)/.18));renderOps(left,a,drawing);renderOps(right,b,smooth((t-.415)/.205));drawPageCurl(flip);
+ sourceFade=smooth((t-.66)/.045);rocketInk.style.opacity=String(1-sourceFade);renderOps(systems,v,planDraw);renderOps(review,j,smooth((t-.095)/.18));renderOps(left,a,drawing);renderOps(right,b,smooth((t-.415)/.205));drawPageCurl(flip);
  // Reveal the real homepage beneath the fixed notebook, never a simulated copy.
+ if(t>=.69)resumeBackground();
  const reveal=smooth((t-.705)/.245),edge=mix(-25,145,reveal);
- const mask='linear-gradient(108deg, transparent '+(edge-23)+'%, #000 '+(edge+8)+'%)';
- scene.style.maskImage=reveal>=.999?'none':mask;scene.style.webkitMaskImage=scene.style.maskImage;scene.style.visibility=reveal>=.999?'hidden':'visible';
+ if(t>=.705){const mask='linear-gradient(108deg, transparent '+(edge-23)+'%, #000 '+(edge+8)+'%)';scene.style.maskImage=reveal>=.999?'none':mask;scene.style.webkitMaskImage=scene.style.maskImage;scene.style.visibility=reveal>=.999?'hidden':'visible';}
+ if(t<.66)return;
  const pos=flightPoint(launch,w,h,sc),height=pos.H,width=height*82/300;
  actor.style.width=width+'px';actor.style.height=height+'px';
  actor.style.transform='translate('+(pos.x-width/2)+'px,'+(pos.y-height/2)+'px) rotate('+pos.rotation+'deg)';
@@ -701,13 +731,14 @@ function draw(t){
 try{
  // Append only, so the existing heatmap's DOM-child indices never shift.
  document.body.appendChild(root);
+ if(typeof getComputedStyle==='function'&&getComputedStyle(root).position!=='fixed'){finish();return;}
  document.documentElement.classList.add('engineering-notebook-playing');
  for(const el of document.body.children){
    if(el!==root&&!['SCRIPT','STYLE','LINK'].includes(el.tagName)&&!el.inert){el.inert=true;changedInert.push(el);}
  }
  document.addEventListener('keydown',keyHandler,true);window.addEventListener('pagehide',finish,{once:true});reduced.addEventListener?.('change',preferenceChanged);forced.addEventListener?.('change',preferenceChanged);
  try{sessionStorage.setItem(seenKey,'1');}catch(_){}
- draw(0);skip.focus({preventScroll:true});started=performance.now();
+ measure();if(viewport.w>=1400&&window.devicePixelRatio>=2){for(const c of [systems,review,left,right,rocketInk]){c.width=840;c.height=1140;}}window.addEventListener('resize',measure,{passive:true});draw(0);releasePending();root.focus({preventScroll:true});started=performance.now();
  watchdog=setTimeout(finish,dur+1200);
  // Browser autoplay policy may require a genuine click before sound can start.
  enableSound();

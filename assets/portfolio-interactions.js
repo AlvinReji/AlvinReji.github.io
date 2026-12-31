@@ -154,9 +154,9 @@
   });
   let raf=0,last=0;
   const needsFrame=()=>homeVisible||sprites.some(s=>s.visible&&(touch.matches||s.active));
-  function start(){if(!raf&&!document.hidden&&!reduced.matches&&needsFrame()){last=0;raf=requestAnimationFrame(tick);}}
+  function start(){if(!raf&&!document.hidden&&!reduced.matches&&!(document.documentElement.classList.contains('engineering-notebook-pending')||(document.documentElement.classList.contains('engineering-notebook-playing')&&!document.documentElement.classList.contains('engineering-notebook-revealing')))&&needsFrame()){last=0;raf=requestAnimationFrame(tick);}}
   function tick(now){
-    raf=0;if(document.hidden||reduced.matches)return;
+    raf=0;if(document.hidden||reduced.matches||(document.documentElement.classList.contains('engineering-notebook-pending')||(document.documentElement.classList.contains('engineering-notebook-playing')&&!document.documentElement.classList.contains('engineering-notebook-revealing'))))return;
     if(!last||now-last>=70){
       const dt=last?Math.min(.15,(now-last)/1000):.07;last=now;
       drawSky(dt);
@@ -174,6 +174,7 @@
   const repaint=()=>{drawSky(0);sprites.forEach(s=>icon(s.el.getContext('2d'),s.id,s.t));start();};
   new MutationObserver(repaint).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(raf);raf=0;}else start();});
+  window.addEventListener('engineering-notebook-resume',start);
   reduced.addEventListener?.('change',repaint);
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountTelemetry,{once:true});else mountTelemetry();
 })();
