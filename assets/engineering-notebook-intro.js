@@ -58,15 +58,16 @@ const screen=$('.nb-screen'),scene=$('.nb-scene'),world=$('.nb-world'),book=$('.
  turn=$('.nb-turn'),systems=$('.nb-systems'),review=$('.nb-review'),left=$('.nb-satellite'),right=$('.nb-airfoil'),
  curlCanvas=$('.nb-page-curl'),actor=$('.nb-rocket-actor'),trail=$('.nb-flight-trail'),cinematicAudio=$('.nb-cinematic-audio'),
  soundToggle=$('.nb-sound'),skipToggle=$('.nb-skip'),rocketInk=$('.nb-rocket-ink');
-const dur=7600;let current=0,sourceFade=0,raf=0,watchdog=0,started=0,ended=false,soundEnabled=true,soundAttempt=0,autoplayBlocked=false,backgroundResumed=false,sceneGone=false,sheetsSettled=false;
+const mobileIntro=matchMedia('(max-width: 768px) and (orientation: portrait)').matches;
+const dur=mobileIntro?5100:7600,audioRate=7600/dur;let current=0,sourceFade=0,raf=0,watchdog=0,started=0,ended=false,soundEnabled=true,soundAttempt=0,autoplayBlocked=false,backgroundResumed=false,sceneGone=false,sheetsSettled=false;
 const priorFocus=document.activeElement,changedInert=[];let bodyObserver=null;
 let viewport={w:0,h:0,sc:1},landing=null;
 function resumeBackground(){if(backgroundResumed)return;backgroundResumed=true;html.classList.add('engineering-notebook-revealing');window.dispatchEvent(new Event('engineering-notebook-resume'));}
-function measure(){const box=screen.getBoundingClientRect(),w=box.width,h=box.height;viewport={w,h,sc:Math.min(w/675,h/540)};landing=null;}
+function measure(){const box=screen.getBoundingClientRect(),w=box.width,h=box.height;viewport={w,h,sc:Math.min(w/675,h/540)};landing=null;sizeMobile(w,h);}
 
 function finish(){
  if(ended)return;ended=true;cancelAnimationFrame(raf);clearTimeout(watchdog);
- cinematicAudio.pause();bodyObserver?.disconnect();scene.style.display='none';root.remove();releasePending();html.classList.remove('engineering-notebook-playing');resumeBackground();html.classList.remove('engineering-notebook-revealing');
+ cinematicAudio.pause();mobileSheets.clear();bodyObserver?.disconnect();scene.style.display='none';root.remove();releasePending();html.classList.remove('engineering-notebook-playing');resumeBackground();html.classList.remove('engineering-notebook-revealing');
  for(const el of changedInert)el.inert=false;
  document.removeEventListener('keydown',keyHandler,true);
  window.removeEventListener('pagehide',finish);window.removeEventListener('resize',measure);
@@ -87,13 +88,14 @@ function updateSound(on,blocked=false){
 }
 function enableSound(){
  if(ended)return;const attempt=++soundAttempt;updateSound(true,false);
- const elapsed=started?Math.max(0,(performance.now()-started)/1000):0;
- try{cinematicAudio.currentTime=Math.min(dur/1000,elapsed);}catch(_){}
+ const elapsed=started?Math.max(0,(performance.now()-started)*audioRate/1000):0;
+ try{cinematicAudio.playbackRate=audioRate;}catch(_){}
+ try{cinematicAudio.currentTime=Math.min(7.6,elapsed);}catch(_){}
  let promise;try{promise=cinematicAudio.play()}catch(_){updateSound(true,true);return;}
  Promise.resolve(promise).then(()=>{
    if(ended||attempt!==soundAttempt){if(ended||!soundEnabled)cinematicAudio.pause();return;}
-   const now=started?Math.max(0,(performance.now()-started)/1000):0;
-   try{if(Math.abs(cinematicAudio.currentTime-now)>.18)cinematicAudio.currentTime=Math.min(dur/1000,now)}catch(_){}
+   const now=started?Math.max(0,(performance.now()-started)*audioRate/1000):0;
+   try{if(Math.abs(cinematicAudio.currentTime-now)>.18)cinematicAudio.currentTime=Math.min(7.6,now)}catch(_){}
    updateSound(true,false);
  }).catch(()=>{if(!ended&&attempt===soundAttempt)updateSound(true,true);});
 }
@@ -588,7 +590,7 @@ const sprite=document.createElement('canvas');sprite.width=74;sprite.height=112;
 let lastRocketFrame='';
 function rocketPaint(morph,flame){
  const mode=document.documentElement.dataset.theme==='dark'?'dark':'light';
- const key=morph>=.999?mode+'|'+Math.floor(current*7600/100):'';
+ const key=morph>=.999?mode+'|'+Math.floor(current*dur/100):'';
  if(key&&key===lastRocketFrame)return;lastRocketFrame=key;
  const g=actor.getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,82,300);
  // The original sheet's elevation is transferred without changing its geometry.
@@ -597,18 +599,19 @@ function rocketPaint(morph,flame){
  for(const o of rocketDrawing){g.lineWidth=o.w||.65;g.beginPath();if(o.type==='l'){g.moveTo(o.x,o.y);g.lineTo(o.X,o.Y);}else if(o.type==='e'){g.ellipse(o.x,o.y,o.rx,o.ry,0,0,Math.PI*2);}g.stroke();}
  g.restore();}
  // Exact original four-color pixel sprite from the portfolio's rocket renderer.
- const sg=sprite.getContext('2d');pixelRocket.render(sg,0,112,current*7600,mode,Infinity,false,0);
+ const sg=sprite.getContext('2d');pixelRocket.render(sg,0,112,current*dur,mode,Infinity,false,0);
  g.save();g.globalAlpha=morph;g.imageSmoothingEnabled=false;
  g.drawImage(sprite,25,6,24,100,5,0,72,300);
  g.restore();
 }
 function flightPoint(p,w,h,sc){
- const sp=1.18,srcX=w*.5+(254-480)*sc*sp,srcY=h*.5+(276-270)*sc*sp;
+ const sp=1.18,srcX=mobileIntro&&mobileLayout?mobileLayout.bx+60*mobileLayout.s:w*.5+(254-480)*sc*sp,srcY=mobileIntro&&mobileLayout?mobileLayout.by+195*mobileLayout.s:h*.5+(276-270)*sc*sp;
  if(!landing){
  const realRail=document.getElementById('chopstick-rocket'),r=realRail?.getBoundingClientRect();
  const usable=r&&r.width>0&&!realRail.classList.contains('is-unavailable');
- const scale=usable?r.width/74:Math.min(1,w/960)*.6;
- landing={tx:usable?r.left+r.width/2:w-26*scale-6,finalH:100*scale,endY:(usable?r.top:70)+56*scale};
+ const fallbackWidth=w<=480?36:w<=900?46:60;
+ const scale=usable?r.width/74:mobileIntro?fallbackWidth/74:Math.min(1,w/960)*.6;
+ landing={tx:usable?r.left+r.width/2:mobileIntro?w-fallbackWidth/2-1:w-26*scale-6,finalH:100*scale,endY:(usable?r.top:mobileIntro?78:70)+56*scale};
  }
  const {tx,finalH,endY}=landing;
  // Upright departure, long shallow arc, and an upright soft arrival.
@@ -616,7 +619,7 @@ function flightPoint(p,w,h,sc){
  const arc=Math.sin(Math.PI*p);
  const y=mix(srcY,endY,smooth(p))-h*.075*arc;
  const rotation=70*Math.sin(Math.PI*p)*Math.pow(1-p,.25);
- const H=mix(300*sc*sp,finalH,smooth(Math.min(1,p*1.6)));
+ const H=mix(300*sc*(mobileIntro?1:sp),finalH,smooth(Math.min(1,p*1.6)));
  return{x,y,rotation,H,finalH,endY,tx};
 }
 function drawTrail(p,w,h,sc,pulse=null){
@@ -734,7 +737,125 @@ function drawPageCurl(p){
  for(let iy=0;iy<=ROWS;iy++){const q=mesh[iy][STRIPS];if(iy===0)g.moveTo(q.x,q.y);else g.lineTo(q.x,q.y);}g.stroke();g.restore();
 }
 
+// Portrait-only renderer. Reuses the approved vector drawings & exact pixel rocket;
+// textures are rendered once, only the turning sheet is repainted during a curl.
+let mobileCanvas=null,mobileCtx=null,mobileLayout=null,mobileKey='',mobileCover=null,mobileBlank=null;
+const mobileSheets=new Map();
+const mobileTitles=['SYSTEMS ENGINEERING','DESIGN & VERIFICATION','MECHANICAL DESIGN','AEROSPACE SYSTEMS'];
+function mobileTexture(index,withoutRocket=false){
+ const key=index+(withoutRocket?'base':'full');
+ if(mobileSheets.has(key))return mobileSheets.get(key);
+ const ink=makeSheet(),tex=makeSheet(),ops=[v,j,b,a][index];
+ renderOps(ink,withoutRocket?ops.filter(o=>!o.rocket):ops,1);
+ updateSheetFace(tex,ink,mobileTitles[index]);mobileSheets.set(key,tex);
+ // No need to keep the intermediate drawing once its sheet is composited.
+ ink.width=ink.height=1;
+ return tex;
+}
+function mobileCoverTexture(){
+ if(mobileCover)return mobileCover;
+ const c=makeSheet(),g=c.getContext('2d');g.scale(2,2);
+ g.fillStyle='#1c1c1c';g.fillRect(0,0,280,380);
+ g.fillStyle='#242424';for(let x=0;x<280;x+=4)g.fillRect(x,0,1,380);
+ g.fillStyle='#101010';g.fillRect(0,0,8,380);g.fillRect(251,0,13,380);
+ g.strokeStyle='#555';g.strokeRect(.5,.5,279,379);
+ g.fillStyle='#bcbcbc';g.fillRect(27,36,33,1);
+ g.font='600 16px Inter,Arial,sans-serif';g.fillText('Alvin Reji',27,61);
+ g.font='10px monospace';g.fillText('ENGINEERING',27,85);g.fillText('NOTEBOOK',27,100);
+ g.font='600 70px Inter,Arial,sans-serif';g.fillText('AR',27,344);
+ return mobileCover=c;
+}
+function setupMobile(){
+ if(!mobileIntro)return;
+ root.classList.add('nb-portrait');
+ // Do not allocate or paint the desktop spread on mobile.
+ world.style.display='none';
+ mobileCanvas=document.createElement('canvas');mobileCanvas.className='nb-mobile-sheet';
+ mobileCanvas.setAttribute('aria-hidden','true');scene.appendChild(mobileCanvas);
+ mobileCtx=mobileCanvas.getContext('2d',{alpha:true});
+ if(!mobileCtx)throw Error('Portrait notebook canvas unavailable');
+}
+function sizeMobile(w,h){
+ if(!mobileIntro||!mobileCanvas||w<=0||h<=0)return;
+ const dpr=Math.min(1.5,window.devicePixelRatio||1,Math.sqrt(1250000/(w*h)));
+ const bw=Math.max(1,Math.min(w*.795,(Math.max(1,h-90))*280/380,410)),bh=bw*380/280;
+ mobileLayout={w,h,dpr,bw,bh,bx:(w-bw)/2,by:(h-bh)/2,s:bw/280};
+ const cw=Math.max(1,Math.round(w*dpr)),ch=Math.max(1,Math.round(h*dpr));
+ if(mobileCanvas.width!==cw||mobileCanvas.height!==ch){mobileCanvas.width=cw;mobileCanvas.height=ch;}
+ mobileCanvas.style.width=w+'px';mobileCanvas.style.height=h+'px';
+ mobileKey='';
+}
+function mobileDesk(g,m){
+ const {w,h,bx,by,bw,bh}=m;
+ g.clearRect(0,0,w,h);
+ // Paint only the notebook and pencil; the desk gradient is a static CSS background.
+ g.save();g.translate(Math.min(w-12,bx+bw+15),by+bh*.28);g.rotate(.12);
+ g.fillStyle='#151515';g.fillRect(-3,5,6,bh*.43);
+ g.fillStyle='#a0a0a0';g.fillRect(-2,9,2,bh*.42);
+ g.fillStyle='#bdbdbd';g.beginPath();g.moveTo(-3,5);g.lineTo(0,-7);g.lineTo(3,5);g.closePath();g.fill();g.restore();
+ g.save();g.shadowColor='#0009';g.shadowBlur=15;g.shadowOffsetY=10;g.fillStyle='#151515';g.fillRect(bx-3,by+2,bw+6,bh+8);g.restore();
+ for(let i=0;i<4;i++){g.fillStyle=i%2?'#b7b7b5':'#d2d2cf';g.fillRect(bx+1,by+bh+i*2,bw,2);}
+}
+function mobileSheet(g,m,tex){g.drawImage(tex,m.bx,m.by,m.bw,m.bh);g.fillStyle='#0000001c';g.fillRect(m.bx,m.by,3,m.bh);}
+function mobileFlip(g,m,outgoing,incoming,p){
+ mobileSheet(g,m,incoming);
+ const q=smooth(p),lift=Math.sin(Math.PI*q),strips=18,{bx,by,bw,bh}=m;
+ if(!mobileBlank){mobileBlank=makeSheet();updateSheetFace(mobileBlank,makeSheet(),'');}
+ // Each strip bends with a different local slope, rather than a rigid 3D rectangle.
+ for(let k=0;k<strips;k++){
+  const u=k/strips,u1=(k+1)/strips;
+  const x0=bx+bw*(u*Math.cos(Math.PI*q)+.095*lift*Math.sin(Math.PI*u));
+  const x1=bx+bw*(u1*Math.cos(Math.PI*q)+.095*lift*Math.sin(Math.PI*u1));
+  const x=Math.min(x0,x1),width=Math.max(.2,Math.abs(x1-x0)+.5),height=bh*(1+.10*lift*(u+.2)),y=by-(height-bh)/2;
+  const tex=q<.5?outgoing:mobileBlank,source=(q<.5?k:strips-k-1)*tex.width/strips;
+  g.drawImage(tex,source,0,Math.min(tex.width-source,tex.width/strips+1),tex.height,x,y,width,height);
+  g.fillStyle='rgba(0,0,0,'+(.13*lift*(1-u*.5))+')';g.fillRect(x,y,width,height);
+ }
+}
+function drawMobile(t){
+ current=t;const m=mobileLayout;if(!m)return;
+ const time=t*dur/1000,launch=clamp((time-3.68)/.68),reveal=clamp((time-4.36)/.74);
+ let page=-1,turn=-1,p=0,base=false;
+ if(time<=0){page=-1;}
+ else if(time<.47){turn=0;p=time/.47;}
+ else if(time<1.15){page=0;}
+ else if(time<1.43){turn=1;p=(time-1.15)/.28;}
+ else if(time<2){page=1;}
+ else if(time<2.28){turn=2;p=(time-2)/.28;}
+ else if(time<2.88){page=2;}
+ else if(time<3.16){turn=3;p=(time-2.88)/.28;}
+ else {page=3;base=time>=3.68;}
+ // Stable pages are never rerasterized per animation frame.
+ const key=turn<0?'p'+page+'|'+base:'t'+turn+'|'+Math.round(p*60);
+ if(!sceneGone&&key!==mobileKey){
+  mobileKey=key;const g=mobileCtx;g.setTransform(m.dpr,0,0,m.dpr,0,0);mobileDesk(g,m);
+  if(turn>=0)mobileFlip(g,m,turn===0?mobileCoverTexture():mobileTexture(turn-1),mobileTexture(turn),p);
+  else mobileSheet(g,m,page<0?mobileCoverTexture():mobileTexture(page,base));
+ }
+ if(time<3.68)return;
+ const pos=flightPoint(launch,m.w,m.h,m.s),height=pos.H,width=height*82/300;
+ actor.style.width=width+'px';actor.style.height=height+'px';
+ actor.style.transform='translate('+(pos.x-width/2)+'px,'+(pos.y-height/2)+'px) rotate('+pos.rotation+'deg)';
+ actor.style.opacity='1';rocketPaint(smooth((time-3.68)/.29),Math.sin(Math.PI*launch));
+ if(time>=4.25)resumeBackground();
+ let pulse=null;
+ if(time>=4.36&&!sceneGone){
+  const arrival=flightPoint(1,m.w,m.h,m.s);
+  const radius=(Math.max(Math.hypot(arrival.x,arrival.y),Math.hypot(m.w-arrival.x,arrival.y),Math.hypot(arrival.x,m.h-arrival.y),Math.hypot(m.w-arrival.x,m.h-arrival.y))+30)*smooth(reveal);
+  if(reveal>=1){sceneGone=true;scene.style.display='none';}
+  else{
+   const mask='radial-gradient(circle at '+arrival.x+'px '+arrival.y+'px, transparent '+Math.max(0,radius-12)+'px, #000 '+(radius+12)+'px)';
+   if(typeof CSS!=='undefined'&&!CSS.supports('mask-image',mask)&&!CSS.supports('-webkit-mask-image',mask))scene.style.opacity=String(1-smooth(reveal));
+   else{scene.style.maskImage=mask;scene.style.webkitMaskImage=mask;}
+   pulse={x:arrival.x,y:arrival.y,radius,progress:reveal};
+  }
+ }
+ // One low-resolution trail canvas, reused only for the brief reveal.
+ if(pulse)drawTrail(1,m.w,m.h,m.s,pulse);
+}
+
 function draw(t){
+ if(mobileIntro){drawMobile(t);return;}
  current=t;const {w,h,sc}=viewport;if(!w||!h)return;
  const opening=1-Math.pow(1-clamp(t/.135),2.2),planDraw=smooth((t-.08)/.18),flipRaw=clamp((t-.325)/.125),flip=flipRaw*flipRaw*(3-2*flipRaw),drawing=smooth((t-.40)/.21),launch=clamp((t-.66)/.165);
  // Camera and paper stay in place. Once the launch begins, only the rocket moves.
@@ -795,7 +916,7 @@ try{
  if(typeof MutationObserver==='function'){bodyObserver=new MutationObserver(lockChildren);bodyObserver.observe(document.body,{childList:true});}
  document.addEventListener('keydown',keyHandler,true);window.addEventListener('pagehide',finish,{once:true});reduced.addEventListener?.('change',preferenceChanged);forced.addEventListener?.('change',preferenceChanged);
  try{sessionStorage.setItem(seenKey,'1');}catch(_){}
- measure();if(viewport.w>=1400&&window.devicePixelRatio>=2){for(const c of [systems,review,left,right,rocketInk]){c.width=840;c.height=1140;}}window.addEventListener('resize',measure,{passive:true});draw(0);releasePending();root.focus({preventScroll:true});
+ setupMobile();measure();if(!mobileIntro&&viewport.w>=1400&&window.devicePixelRatio>=2){for(const c of [systems,review,left,right,rocketInk]){c.width=840;c.height=1140;}}window.addEventListener('resize',measure,{passive:true});draw(0);releasePending();root.focus({preventScroll:true});
  watchdog=setTimeout(finish,dur+1200);
  // Start the clock at the first paint opportunity, not while the parser is still busy.
  function frame(now){if(ended)return;try{if(!started){started=now;clearTimeout(watchdog);watchdog=setTimeout(finish,dur+1200);enableSound();}const t=clamp((now-started)/dur);draw(t);if(t<1)raf=requestAnimationFrame(frame);else finish();}catch(err){console.warn('Notebook intro skipped:',err);finish();}}
