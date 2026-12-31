@@ -101,6 +101,7 @@ if(window.__engineeringNotebookTimedOut||window.parent!==window||query.get('anal
 const seenKey='alvin-engineering-notebook-v1';
 try{if(sessionStorage.getItem(seenKey)){releasePending();return;}}catch(_){}
 if(!document.body||document.getElementById('engineering-notebook-intro')){releasePending();return;}
+const mobileIntro=matchMedia('(max-width: 768px) and (orientation: portrait)').matches;
 const root=document.createElement('div');
 root.id='engineering-notebook-intro';
 root.setAttribute('tabindex','-1');root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Engineering notebook introduction');
@@ -140,15 +141,31 @@ root.innerHTML=`<div class="nb-screen" aria-hidden="true"><div class="nb-scene">
 <canvas class="nb-flight-trail" aria-hidden="true"></canvas>
 <canvas class="nb-rocket-actor" width="164" height="600" aria-hidden="true"></canvas>
 </div>
-<audio class="nb-cinematic-audio" preload="auto" src="assets/engineering-notebook-intro.mp3?v=3"></audio>
+<audio class="nb-cinematic-audio" preload="auto" src="assets/${mobileIntro?'engineering-notebook-intro-mobile.mp3':'engineering-notebook-intro-hold.mp3'}?v=8"></audio>
 <div class="nb-controls"><button type="button" class="nb-sound" aria-pressed="true" aria-label="Mute introduction sound" title="Mute sound"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><g class="nb-sound-waves"><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></g><path class="nb-muted-mark" d="m16 9 5 6m0-6-5 6"/></svg></button><button type="button" class="nb-skip" aria-label="Skip introduction" title="Skip intro"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M6 4.5v15l12-7.5z" fill="currentColor"/><path d="M20 5v14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>`;
 const $=s=>root.querySelector(s);
 const screen=$('.nb-screen'),scene=$('.nb-scene'),world=$('.nb-world'),book=$('.nb-book'),cover=$('.nb-cover'),
  turn=$('.nb-turn'),systems=$('.nb-systems'),review=$('.nb-review'),left=$('.nb-satellite'),right=$('.nb-airfoil'),
  curlCanvas=$('.nb-page-curl'),actor=$('.nb-rocket-actor'),trail=$('.nb-flight-trail'),cinematicAudio=$('.nb-cinematic-audio'),
  soundToggle=$('.nb-sound'),skipToggle=$('.nb-skip'),rocketInk=$('.nb-rocket-ink');
-const mobileIntro=matchMedia('(max-width: 768px) and (orientation: portrait)').matches;
-const dur=mobileIntro?5100:7600,audioRate=7600/dur;let current=0,sourceFade=0,raf=0,watchdog=0,started=0,ended=false,soundEnabled=true,soundAttempt=0,autoplayBlocked=false,backgroundResumed=false,sceneGone=false,sheetsSettled=false;
+// Hold a fully painted closed notebook before the existing page-turn timeline.
+const dur=mobileIntro?5100:7600,coverHold=mobileIntro?1300:500,totalDur=dur+coverHold,audioRate=1;
+// Portrait has its own sound mix at the exact visual cue times; desktop retains its soundtrack.
+const audioLead=2,audioOffset=mobileIntro?0:audioLead-coverHold/1000,audioEnd=mobileIntro?totalDur/1000:audioLead+7.6;
+let lastAudioCheck=-Infinity;
+function expectedAudioTime(now=performance.now()){
+ return Math.min(audioEnd,audioOffset+(started!==null?Math.max(0,(now-started)/1000):0));
+}
+function checkMobileAudioSync(now){
+ if(!mobileIntro||!soundEnabled||autoplayBlocked||cinematicAudio.paused||cinematicAudio.seeking||cinematicAudio.readyState<2||now-lastAudioCheck<500)return;
+ lastAudioCheck=now;
+ const target=expectedAudioTime(now);
+ // Correct only meaningful drift, without interrupting playback with continual seeking.
+ if(Math.abs(cinematicAudio.currentTime-target)>.14){
+  try{cinematicAudio.currentTime=target;}catch(_){}
+ }
+}
+let current=0,sourceFade=0,raf=0,watchdog=0,started=null,firstPaint=false,ended=false,soundEnabled=true,soundAttempt=0,autoplayBlocked=false,backgroundResumed=false,sceneGone=false,sheetsSettled=false;
 const priorFocus=document.activeElement,changedInert=[];let bodyObserver=null;
 let viewport={w:0,h:0,sc:1},landing=null;
 function resumeBackground(){if(backgroundResumed)return;backgroundResumed=true;html.classList.add('engineering-notebook-revealing');window.dispatchEvent(new Event('engineering-notebook-resume'));}
@@ -177,14 +194,14 @@ function updateSound(on,blocked=false){
 }
 function enableSound(){
  if(ended)return;const attempt=++soundAttempt;updateSound(true,false);
- const elapsed=started?Math.max(0,(performance.now()-started)*audioRate/1000):0;
+ const elapsed=expectedAudioTime();
  try{cinematicAudio.playbackRate=audioRate;}catch(_){}
- try{cinematicAudio.currentTime=Math.min(7.6,elapsed);}catch(_){}
+ try{cinematicAudio.currentTime=Math.min(audioEnd,elapsed);}catch(_){}
  let promise;try{promise=cinematicAudio.play()}catch(_){updateSound(true,true);return;}
  Promise.resolve(promise).then(()=>{
    if(ended||attempt!==soundAttempt){if(ended||!soundEnabled)cinematicAudio.pause();return;}
-   const now=started?Math.max(0,(performance.now()-started)*audioRate/1000):0;
-   try{if(Math.abs(cinematicAudio.currentTime-now)>.18)cinematicAudio.currentTime=Math.min(7.6,now)}catch(_){}
+   const now=expectedAudioTime();
+   try{if(Math.abs(cinematicAudio.currentTime-now)>(mobileIntro?.075:.18))cinematicAudio.currentTime=Math.min(audioEnd,now)}catch(_){}
    updateSound(true,false);
  }).catch(()=>{if(!ended&&attempt===soundAttempt)updateSound(true,true);});
 }
@@ -1006,9 +1023,23 @@ try{
  document.addEventListener('keydown',keyHandler,true);window.addEventListener('pagehide',finish,{once:true});reduced.addEventListener?.('change',preferenceChanged);forced.addEventListener?.('change',preferenceChanged);
  try{sessionStorage.setItem(seenKey,'1');}catch(_){}
  setupMobile();measure();if(!mobileIntro&&viewport.w>=1400&&window.devicePixelRatio>=2){for(const c of [systems,review,left,right,rocketInk]){c.width=840;c.height=1140;}}window.addEventListener('resize',measure,{passive:true});draw(0);releasePending();root.focus({preventScroll:true});
- watchdog=setTimeout(finish,dur+1200);
- // Start the clock at the first paint opportunity, not while the parser is still busy.
- function frame(now){if(ended)return;try{if(!started){started=now;clearTimeout(watchdog);watchdog=setTimeout(finish,dur+1200);enableSound();}const t=clamp((now-started)/dur);draw(t);if(t<1)raf=requestAnimationFrame(frame);else finish();}catch(err){console.warn('Notebook intro skipped:',err);finish();}}
+ watchdog=setTimeout(finish,totalDur+1500);
+ // Allow the first painted cover to reach the display before starting its hold.
+ // This prevents a slow parser/first frame from consuming the closed-cover phase.
+ function frame(now){
+  if(ended)return;
+  try{
+   if(!firstPaint){firstPaint=true;draw(0);raf=requestAnimationFrame(frame);return;}
+   if(started===null){
+    started=now;clearTimeout(watchdog);watchdog=setTimeout(finish,totalDur+1500);
+    if(soundEnabled)enableSound();
+   }
+   const t=clamp((now-started-coverHold)/dur);
+   draw(t);
+   if(t<1)checkMobileAudioSync(now);
+   if(t<1)raf=requestAnimationFrame(frame);else finish();
+  }catch(err){console.warn('Notebook intro skipped:',err);finish();}
+ }
  raf=requestAnimationFrame(frame);
 }catch(err){console.warn('Notebook intro skipped:',err);finish();}
 })();
