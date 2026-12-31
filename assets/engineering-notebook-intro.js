@@ -17,6 +17,7 @@ const portraitPhone=matchMedia('(max-width: 768px) and (orientation: portrait)')
 const silentIntro=portraitPhone||matchMedia('(max-width: 768px)').matches||matchMedia('(hover: none) and (pointer: coarse)').matches;
 const root=document.createElement('div');
 root.id='engineering-notebook-intro';
+if(silentIntro)root.classList.add('nb-touch-render');
 root.setAttribute('tabindex','-1');root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Engineering notebook introduction');
 root.setAttribute('data-analytics-private','');
 root.innerHTML=`<div class="nb-screen" aria-hidden="true"><div class="nb-scene"><div class="nb-world">
@@ -61,6 +62,7 @@ const screen=$('.nb-screen'),scene=$('.nb-scene'),world=$('.nb-world'),book=$('.
  turn=$('.nb-turn'),systems=$('.nb-systems'),review=$('.nb-review'),left=$('.nb-satellite'),right=$('.nb-airfoil'),
  curlCanvas=$('.nb-page-curl'),actor=$('.nb-rocket-actor'),trail=$('.nb-flight-trail'),cinematicAudio=$('.nb-cinematic-audio'),
  soundToggle=$('.nb-sound'),skipToggle=$('.nb-skip'),rocketInk=$('.nb-rocket-ink');
+const coverFront=$('.nb-front'),coverBack=$('.nb-back'),turnFront=$('.nb-turn-front'),turnBack=$('.nb-turn-back');
 // Hold a fully painted closed notebook before the existing page-turn timeline.
 // One shared notebook timeline on every device. Preserve the longer portrait cover hold.
 const dur=7600,coverHold=portraitPhone?1300:500,totalDur=dur+coverHold,audioRate=1;
@@ -670,7 +672,7 @@ function updateSheetFace(tex,drawing,title){
  g.strokeStyle='#a4a4a4';g.lineWidth=.5;g.beginPath();g.moveTo(17,33);g.lineTo(263,33);g.stroke();
  g.strokeStyle='#adadab';g.strokeRect(.25,.25,279.5,379.5);
 }
-const STRIPS=16,ROWS=2,PAGE_W=280,PAGE_H=380;
+const STRIPS=silentIntro?10:16,ROWS=2,PAGE_W=280,PAGE_H=380;
 // A continuous inextensible paper surface: integrate the local bending
 // angle across the sheet instead of rotating an entire rigid plane.
 function curlMesh(p){
@@ -718,8 +720,11 @@ function drawPageCurl(p){
  // Update the deformed mesh at up to 30 fps; all camera transforms remain RAF-driven.
  const frame=Math.floor(current*dur/(viewport.w<700?33:16.5));if(frame===lastCurl)return;lastCurl=frame;
  if(!curlFront.ready){updateSheetFace(curlFront,review,'DESIGN & VERIFICATION');curlFront.ready=true;}
- updateSheetFace(curlBack,left,'AEROSPACE SYSTEMS');
- if(rocketInk)curlBack.getContext('2d').drawImage(rocketInk,0,0,280,380);
+ if(!silentIntro||!curlBack.ready){
+   updateSheetFace(curlBack,left,'AEROSPACE SYSTEMS');
+   if(rocketInk)curlBack.getContext('2d').drawImage(rocketInk,0,0,280,380);
+   curlBack.ready=true;
+ }
  const g=curlCanvas.getContext('2d');g.setTransform(1.25,0,0,1.25,0,0);g.clearRect(0,0,680,580);
  const mesh=curlMesh(p),lift=Math.sin(Math.PI*p);
  // A soft moving shadow establishes the lifted paper's separation from the lower spread.
@@ -748,6 +753,28 @@ function drawPageCurl(p){
  for(let iy=0;iy<=ROWS;iy++){const q=mesh[iy][STRIPS];if(iy===0)g.moveTo(q.x,q.y);else g.lineTo(q.x,q.y);}g.stroke();g.restore();
 }
 
+// Paint each page and cache its curl textures while the cover is still closed.
+// On mobile Safari, flat 2D layers avoid intermittent disappearing backfaces.
+const mobilePrep=[
+ ()=>renderOps(systems,v,1),
+ ()=>renderOps(review,j,1),
+ ()=>renderOps(left,a,1),
+ ()=>renderOps(right,b,1),
+ ()=>{updateSheetFace(curlFront,review,'DESIGN & VERIFICATION');curlFront.ready=true;},
+ ()=>{updateSheetFace(curlBack,left,'AEROSPACE SYSTEMS');curlBack.getContext('2d').drawImage(rocketInk,0,0,280,380);curlBack.ready=true;}
+];
+let prepIndex=0;
+function placeMobileFaces(opening,flip){
+ const x=Math.cos(opening*Math.PI),bend=Math.sin(Math.PI*opening);
+ coverFront.style.visibility=opening<.5?'visible':'hidden';
+ coverBack.style.visibility=opening>=.5?'visible':'hidden';
+ coverFront.style.transform='scaleX('+Math.max(.001,x)+') skewY('+(-4*bend)+'deg)';
+ coverBack.style.transform='scaleX('+Math.max(.001,-x)+') skewY('+(4*bend)+'deg)';
+ // The second sheet uses the existing curved canvas during the flip.
+ // At rest both sides are explicit flat layers, never WebKit backfaces.
+ turnFront.style.visibility=flip<=.001?'visible':'hidden';
+ turnBack.style.visibility=flip>=.999?'visible':'hidden';
+}
 // Shared desktop notebook spread, proportionally fitted on every viewport.
 function draw(t){
  current=t;const {w,h,sc}=viewport;if(!w||!h)return;
@@ -757,15 +784,16 @@ function draw(t){
    const spread=1+.18*smooth((t-.13)/.15);
    world.style.transform='translate(-50%, -50%) scale('+sc+') scale('+spread+')';
    book.style.left=mix(340,480,opening)+'px';book.style.transform='rotateZ('+mix(-7,0,opening)+'deg)';
-   cover.style.transform='rotateY('+(-180*opening)+'deg)';turn.style.zIndex=opening>.99?'6':'4';turn.style.transform='rotateY('+(-180*flip)+'deg)';
+   if(silentIntro){placeMobileFaces(opening,flip);turn.style.zIndex=flip>=.999?'6':'4';}
+   else{cover.style.transform='rotateY('+(-180*opening)+'deg)';turn.style.zIndex=opening>.99?'6':'4';turn.style.transform='rotateY('+(-180*flip)+'deg)';}
    sourceFade=smooth((t-.66)/.045);rocketInk.style.opacity=String(1-sourceFade);
-   renderOps(systems,v,planDraw);renderOps(review,j,smooth((t-.095)/.18));renderOps(left,a,drawing);renderOps(right,b,smooth((t-.415)/.205));drawPageCurl(flip);
+   if(!silentIntro){renderOps(systems,v,planDraw);renderOps(review,j,smooth((t-.095)/.18));renderOps(left,a,drawing);renderOps(right,b,smooth((t-.415)/.205));}drawPageCurl(flip);
  }
  if(!sheetsSettled&&t>=.71){
    sheetsSettled=true;rocketInk.style.opacity='0';
    renderOps(systems,v,1);renderOps(review,j,1);renderOps(left,a,1);renderOps(right,b,1);drawPageCurl(1);
    const spread=1.18;world.style.transform='translate(-50%, -50%) scale('+sc+') scale('+spread+')';
-   book.style.left='480px';book.style.transform='rotateZ(0deg)';cover.style.transform='rotateY(-180deg)';turn.style.transform='rotateY(-180deg)';turn.style.zIndex='6';
+   book.style.left='480px';book.style.transform='rotateZ(0deg)';if(silentIntro)placeMobileFaces(1,1);else{cover.style.transform='rotateY(-180deg)';turn.style.transform='rotateY(-180deg)';}turn.style.zIndex='6';
  }
  if(t<.66)return;
  const pos=flightPoint(launch,w,h,sc),height=pos.H,width=height*82/300;
@@ -818,6 +846,7 @@ try{
   if(ended)return;
   try{
    if(!firstPaint){firstPaint=true;draw(0);raf=requestAnimationFrame(frame);return;}
+   if(silentIntro&&prepIndex<mobilePrep.length){mobilePrep[prepIndex++]();raf=requestAnimationFrame(frame);return;}
    if(started===null){
     started=now;clearTimeout(watchdog);watchdog=setTimeout(finish,totalDur+1500);
     if(soundEnabled)enableSound();
