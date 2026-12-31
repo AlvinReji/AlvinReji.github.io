@@ -52,3 +52,8 @@ html.engineering-notebook-playing #chopstick-rocket .rocket-grab-area{pointer-ev
 @media(pointer:coarse){#engineering-notebook-intro .nb-controls button{width:44px;height:44px}}
 html.engineering-notebook-playing:not(.engineering-notebook-revealing) body>*:not(#engineering-notebook-intro),
 html.engineering-notebook-playing:not(.engineering-notebook-revealing) body>*:not(#engineering-notebook-intro) *{animation-play-state:paused!important}
+
+/* Single authored notebook surface; no duplicate placeholder or resettable mask. */
+#engineering-notebook-intro .nb-scene{clip-path:polygon(0 0,100% 0,100% 100%,0 100%);will-change:clip-path}
+#engineering-notebook-intro .nb-sound[data-blocked="true"]::after{content:"";position:absolute;right:7px;top:7px;width:5px;height:5px;border-radius:50%;background:#fbbf24}
+#engineering-notebook-intro .nb-sound{position:relative}

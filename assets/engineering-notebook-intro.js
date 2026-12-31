@@ -51,22 +51,22 @@ root.innerHTML=`<div class="nb-screen" aria-hidden="true"><div class="nb-scene">
 <canvas class="nb-flight-trail" aria-hidden="true"></canvas>
 <canvas class="nb-rocket-actor" width="164" height="600" aria-hidden="true"></canvas>
 </div>
-<audio class="nb-cinematic-audio" preload="auto" src="assets/engineering-notebook-intro.mp3"></audio>
+<audio class="nb-cinematic-audio" preload="auto" src="assets/engineering-notebook-intro.mp3?v=3"></audio>
 <div class="nb-controls"><button type="button" class="nb-sound" aria-pressed="true" aria-label="Mute introduction sound" title="Mute sound"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><g class="nb-sound-waves"><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></g><path class="nb-muted-mark" d="m16 9 5 6m0-6-5 6"/></svg></button></div>`;
 const $=s=>root.querySelector(s);
 const screen=$('.nb-screen'),scene=$('.nb-scene'),world=$('.nb-world'),book=$('.nb-book'),cover=$('.nb-cover'),
  turn=$('.nb-turn'),systems=$('.nb-systems'),review=$('.nb-review'),left=$('.nb-satellite'),right=$('.nb-airfoil'),
  curlCanvas=$('.nb-page-curl'),actor=$('.nb-rocket-actor'),trail=$('.nb-flight-trail'),cinematicAudio=$('.nb-cinematic-audio'),
  soundToggle=$('.nb-sound'),rocketInk=$('.nb-rocket-ink');
-const dur=7600;let current=0,sourceFade=0,raf=0,watchdog=0,started=0,ended=false,soundEnabled=true,soundAttempt=0,backgroundResumed=false;
-const priorFocus=document.activeElement,changedInert=[];
+const dur=7600;let current=0,sourceFade=0,raf=0,watchdog=0,started=0,ended=false,soundEnabled=true,soundAttempt=0,autoplayBlocked=false,backgroundResumed=false,sceneGone=false;
+const priorFocus=document.activeElement,changedInert=[];let bodyObserver=null;
 let viewport={w:0,h:0,sc:1},landing=null;
 function resumeBackground(){if(backgroundResumed)return;backgroundResumed=true;html.classList.add('engineering-notebook-revealing');window.dispatchEvent(new Event('engineering-notebook-resume'));}
 function measure(){const box=screen.getBoundingClientRect(),w=box.width,h=box.height;viewport={w,h,sc:Math.min(w/675,h/540)};landing=null;}
 
 function finish(){
  if(ended)return;ended=true;cancelAnimationFrame(raf);clearTimeout(watchdog);
- cinematicAudio.pause();root.remove();releasePending();html.classList.remove('engineering-notebook-playing');resumeBackground();html.classList.remove('engineering-notebook-revealing');
+ cinematicAudio.pause();bodyObserver?.disconnect();scene.style.display='none';root.remove();releasePending();html.classList.remove('engineering-notebook-playing');resumeBackground();html.classList.remove('engineering-notebook-revealing');
  for(const el of changedInert)el.inert=false;
  document.removeEventListener('keydown',keyHandler,true);
  window.removeEventListener('pagehide',finish);window.removeEventListener('resize',measure);
@@ -79,18 +79,31 @@ function keyHandler(e){
  if(e.key==='Tab'){e.preventDefault();soundToggle.focus({preventScroll:true});return;}
  if(['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' '].includes(e.key)&&!(e.key===' '&&root.contains(e.target)&&e.target instanceof HTMLButtonElement))e.preventDefault();
 }
-function updateSound(on){
- soundEnabled=on;cinematicAudio.muted=!on;soundToggle.setAttribute('aria-pressed',String(on));
- const label=on?'Mute introduction sound':'Enable introduction sound';
- soundToggle.setAttribute('aria-label',label);soundToggle.title=on?'Mute sound':'Enable sound';
+function updateSound(on,blocked=false){
+ soundEnabled=on;autoplayBlocked=blocked;cinematicAudio.muted=!on;
+ soundToggle.setAttribute('aria-pressed',String(on));soundToggle.setAttribute('data-blocked',String(blocked));
+ const label=blocked?'Start sound (browser requires a click)':on?'Mute introduction sound':'Enable introduction sound';
+ soundToggle.setAttribute('aria-label',label);soundToggle.title=blocked?'Click to play sound':on?'Mute sound':'Enable sound';
 }
 function enableSound(){
- if(ended)return;const attempt=++soundAttempt;updateSound(true);
- try{cinematicAudio.currentTime=Math.min(dur/1000,Math.max(0,(performance.now()-started)/1000));}catch(_){}
- let promise;try{promise=cinematicAudio.play()}catch(_){updateSound(false);return;}
- Promise.resolve(promise).then(()=>{if(ended||attempt!==soundAttempt){if(ended)cinematicAudio.pause();return;}const elapsed=(performance.now()-started)/1000;try{if(Math.abs(cinematicAudio.currentTime-elapsed)>.18)cinematicAudio.currentTime=Math.min(dur/1000,elapsed)}catch(_){}updateSound(true)}).catch(()=>{if(!ended&&attempt===soundAttempt)updateSound(false)});
+ if(ended)return;const attempt=++soundAttempt;updateSound(true,false);
+ const elapsed=started?Math.max(0,(performance.now()-started)/1000):0;
+ try{cinematicAudio.currentTime=Math.min(dur/1000,elapsed);}catch(_){}
+ let promise;try{promise=cinematicAudio.play()}catch(_){updateSound(true,true);return;}
+ Promise.resolve(promise).then(()=>{
+   if(ended||attempt!==soundAttempt){if(ended||!soundEnabled)cinematicAudio.pause();return;}
+   const now=started?Math.max(0,(performance.now()-started)/1000):0;
+   try{if(Math.abs(cinematicAudio.currentTime-now)>.18)cinematicAudio.currentTime=Math.min(dur/1000,now)}catch(_){}
+   updateSound(true,false);
+ }).catch(()=>{if(!ended&&attempt===soundAttempt)updateSound(true,true);});
 }
-soundToggle.addEventListener('click',()=>{if(soundEnabled){soundAttempt++;cinematicAudio.pause();updateSound(false)}else enableSound();});
+soundToggle.addEventListener('click',()=>{
+ if(autoplayBlocked||!soundEnabled)enableSound();
+ else{soundAttempt++;cinematicAudio.pause();updateSound(false);}
+});
+// A genuine click anywhere in the intro unlocks sound if the browser blocked autoplay.
+// Never pause the visuals waiting for sound permission.
+root.addEventListener('click',e=>{if(autoplayBlocked&&soundEnabled&&!soundToggle.contains(e.target))enableSound();});
 root.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
 root.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 const clamp=x=>Math.max(0,Math.min(1,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t;
@@ -610,26 +623,22 @@ function drawTrail(p,w,h,sc){
  g.strokeStyle='rgba(172,223,255,'+(op*.8)+')';g.lineWidth=2;g.beginPath();g.moveTo(A.x-Math.sin(A.rotation*Math.PI/180)*A.H*.40,A.y+Math.cos(A.rotation*Math.PI/180)*A.H*.40);g.lineTo(B.x-Math.sin(B.rotation*Math.PI/180)*B.H*.40,B.y+Math.cos(B.rotation*Math.PI/180)*B.H*.40);g.stroke();}
 }
 
-const sheetFace=(drawing,title)=>{
- const tex=document.createElement('canvas');tex.width=560;tex.height=760;
- const g=tex.getContext('2d');
- g.scale(2,2);g.fillStyle='#f4f4f1';g.fillRect(0,0,280,380);
- g.fillStyle='rgba(122,122,122,.16)';
- for(let y=3.5;y<380;y+=7)for(let x=3.5;x<280;x+=7){g.beginPath();g.arc(x,y,.42,0,Math.PI*2);g.fill();}
- g.drawImage(drawing,0,0,280,380);
- g.fillStyle='#505050';g.font='7.5px monospace';g.fillText(title,17,25);
- g.strokeStyle='#a4a4a4';g.lineWidth=.5;g.beginPath();g.moveTo(17,33);g.lineTo(263,33);g.stroke();
- g.strokeStyle='#adadab';g.strokeRect(.25,.25,279.5,379.5);
- return tex;
-};
-const paperBase=sheetFace(document.createElement('canvas'),'');
+const makeSheet=()=>{const c=document.createElement('canvas');c.width=560;c.height=760;return c;};
+const curlFront=makeSheet(),curlBack=makeSheet();
+let paperBase=null;
 function updateSheetFace(tex,drawing,title){
+ if(!paperBase){
+   paperBase=makeSheet();const base=paperBase.getContext('2d');base.scale(2,2);
+   base.fillStyle='#f4f4f1';base.fillRect(0,0,280,380);
+   const dot=document.createElement('canvas');dot.width=7;dot.height=7;const dg=dot.getContext('2d');
+   dg.fillStyle='rgba(122,122,122,.16)';dg.beginPath();dg.arc(3.5,3.5,.42,0,Math.PI*2);dg.fill();
+   base.fillStyle=base.createPattern(dot,'repeat');base.fillRect(0,0,280,380);
+ }
  const g=tex.getContext('2d');g.setTransform(2,0,0,2,0,0);g.drawImage(paperBase,0,0,280,380);
  g.drawImage(drawing,0,0,280,380);g.fillStyle='#505050';g.font='7.5px monospace';g.fillText(title,17,25);
  g.strokeStyle='#a4a4a4';g.lineWidth=.5;g.beginPath();g.moveTo(17,33);g.lineTo(263,33);g.stroke();
  g.strokeStyle='#adadab';g.strokeRect(.25,.25,279.5,379.5);
 }
-const curlFront=sheetFace(review,'DESIGN & VERIFICATION'),curlBack=sheetFace(left,'AEROSPACE SYSTEMS');
 const STRIPS=16,ROWS=2,PAGE_W=280,PAGE_H=380;
 // A continuous inextensible paper surface: integrate the local bending
 // angle across the sheet instead of rotating an entire rigid plane.
@@ -710,7 +719,8 @@ function drawPageCurl(p){
 
 function draw(t){
  current=t;const {w,h,sc}=viewport;if(!w||!h)return;
- const opening=smooth(t/.135),planDraw=smooth((t-.08)/.18),flipRaw=clamp((t-.325)/.125),flip=flipRaw*flipRaw*(3-2*flipRaw),drawing=smooth((t-.40)/.21),launch=clamp((t-.66)/.32),push=smooth((t-.70)/.28);
+ const opening=1-Math.pow(1-clamp(t/.135),2.2),planDraw=smooth((t-.08)/.18),flipRaw=clamp((t-.325)/.125),flip=flipRaw*flipRaw*(3-2*flipRaw),drawing=smooth((t-.40)/.21),launch=clamp((t-.66)/.32),push=smooth((t-.70)/.28);
+ if(!sceneGone){
  const spread=1+.18*smooth((t-.13)/.15),zoom=mix(spread,2.20,push),dx=-75*push*zoom;
  world.style.transform='translate(-50%, -50%) scale('+sc+') translateX('+dx+'px) scale('+zoom+')';
  book.style.left=mix(340,480,opening)+'px';book.style.transform='rotateZ('+mix(-7,0,opening)+'deg)';
@@ -718,8 +728,17 @@ function draw(t){
  sourceFade=smooth((t-.66)/.045);rocketInk.style.opacity=String(1-sourceFade);renderOps(systems,v,planDraw);renderOps(review,j,smooth((t-.095)/.18));renderOps(left,a,drawing);renderOps(right,b,smooth((t-.415)/.205));drawPageCurl(flip);
  // Reveal the real homepage beneath the fixed notebook, never a simulated copy.
  if(t>=.69)resumeBackground();
- const reveal=smooth((t-.705)/.245),edge=mix(-25,145,reveal);
- if(t>=.705){const mask='linear-gradient(108deg, transparent '+(edge-23)+'%, #000 '+(edge+8)+'%)';scene.style.maskImage=reveal>=.999?'none':mask;scene.style.webkitMaskImage=scene.style.maskImage;scene.style.visibility=reveal>=.999?'hidden':'visible';}
+ const reveal=smooth((t-.685)/.245);
+ if(t>=.93){
+   // Remove paint participation permanently while the rocket completes its handoff.
+   sceneGone=true;scene.style.display='none';
+ }else if(t>=.685){
+   // A monotonically moving diagonal reveal. Clip only the notebook, never the homepage.
+   const top=Math.min(100,mix(-16,108,reveal)),bottom=Math.min(100,mix(-8,116,reveal));
+   scene.style.clipPath='polygon('+top+'% 0, 100% 0, 100% 100%, '+bottom+'% 100%)';
+ }
+ }
+ if(t>=.67)resumeBackground();
  if(t<.66)return;
  const pos=flightPoint(launch,w,h,sc),height=pos.H,width=height*82/300;
  actor.style.width=width+'px';actor.style.height=height+'px';
@@ -729,20 +748,24 @@ function draw(t){
  drawTrail(launch,w,h,sc);
 }
 try{
- // Append only, so the existing heatmap's DOM-child indices never shift.
+ // Temporary overlay is removed before any homepage interaction; permanent DOM order is unchanged.
  document.body.appendChild(root);
  if(typeof getComputedStyle==='function'&&getComputedStyle(root).position!=='fixed'){finish();return;}
  document.documentElement.classList.add('engineering-notebook-playing');
- for(const el of document.body.children){
+ function lockChildren(){
+  for(const el of document.body.children){
    if(el!==root&&!['SCRIPT','STYLE','LINK'].includes(el.tagName)&&!el.inert){el.inert=true;changedInert.push(el);}
+  }
  }
+ lockChildren();
+ // The intro can start before the parser has appended the rest of the body.
+ if(typeof MutationObserver==='function'){bodyObserver=new MutationObserver(lockChildren);bodyObserver.observe(document.body,{childList:true});}
  document.addEventListener('keydown',keyHandler,true);window.addEventListener('pagehide',finish,{once:true});reduced.addEventListener?.('change',preferenceChanged);forced.addEventListener?.('change',preferenceChanged);
  try{sessionStorage.setItem(seenKey,'1');}catch(_){}
- measure();if(viewport.w>=1400&&window.devicePixelRatio>=2){for(const c of [systems,review,left,right,rocketInk]){c.width=840;c.height=1140;}}window.addEventListener('resize',measure,{passive:true});draw(0);releasePending();root.focus({preventScroll:true});started=performance.now();
+ measure();if(viewport.w>=1400&&window.devicePixelRatio>=2){for(const c of [systems,review,left,right,rocketInk]){c.width=840;c.height=1140;}}window.addEventListener('resize',measure,{passive:true});draw(0);releasePending();root.focus({preventScroll:true});
  watchdog=setTimeout(finish,dur+1200);
- // Browser autoplay policy may require a genuine click before sound can start.
- enableSound();
- function frame(now){if(ended)return;try{const t=clamp((now-started)/dur);draw(t);if(t<1)raf=requestAnimationFrame(frame);else finish();}catch(err){console.warn('Notebook intro skipped:',err);finish();}}
+ // Start the clock at the first paint opportunity, not while the parser is still busy.
+ function frame(now){if(ended)return;try{if(!started){started=now;clearTimeout(watchdog);watchdog=setTimeout(finish,dur+1200);enableSound();}const t=clamp((now-started)/dur);draw(t);if(t<1)raf=requestAnimationFrame(frame);else finish();}catch(err){console.warn('Notebook intro skipped:',err);finish();}}
  raf=requestAnimationFrame(frame);
 }catch(err){console.warn('Notebook intro skipped:',err);finish();}
 })();
