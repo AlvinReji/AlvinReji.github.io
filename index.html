@@ -64,8 +64,8 @@ html.engineering-notebook-playing #chopstick-rocket .rocket-grab-area{pointer-ev
 html.engineering-notebook-playing:not(.engineering-notebook-revealing) body>*:not(#engineering-notebook-intro),
 html.engineering-notebook-playing:not(.engineering-notebook-revealing) body>*:not(#engineering-notebook-intro) *{animation-play-state:paused!important}
 
-/* Single authored notebook surface; no duplicate placeholder or resettable mask. */
-#engineering-notebook-intro .nb-scene{clip-path:polygon(0 0,100% 0,100% 100%,0 100%);will-change:clip-path}
+/* Stationary notebook: the inverse radial mask is applied only after rocket arrival. */
+#engineering-notebook-intro .nb-scene{will-change:mask-image}
 #engineering-notebook-intro .nb-sound[data-blocked="true"]::after{content:"";position:absolute;right:7px;top:7px;width:5px;height:5px;border-radius:50%;background:#fbbf24}
 #engineering-notebook-intro .nb-sound{position:relative}
 
@@ -141,7 +141,7 @@ const screen=$('.nb-screen'),scene=$('.nb-scene'),world=$('.nb-world'),book=$('.
  turn=$('.nb-turn'),systems=$('.nb-systems'),review=$('.nb-review'),left=$('.nb-satellite'),right=$('.nb-airfoil'),
  curlCanvas=$('.nb-page-curl'),actor=$('.nb-rocket-actor'),trail=$('.nb-flight-trail'),cinematicAudio=$('.nb-cinematic-audio'),
  soundToggle=$('.nb-sound'),skipToggle=$('.nb-skip'),rocketInk=$('.nb-rocket-ink');
-const dur=7600;let current=0,sourceFade=0,raf=0,watchdog=0,started=0,ended=false,soundEnabled=true,soundAttempt=0,autoplayBlocked=false,backgroundResumed=false,sceneGone=false;
+const dur=7600;let current=0,sourceFade=0,raf=0,watchdog=0,started=0,ended=false,soundEnabled=true,soundAttempt=0,autoplayBlocked=false,backgroundResumed=false,sceneGone=false,sheetsSettled=false;
 const priorFocus=document.activeElement,changedInert=[];let bodyObserver=null;
 let viewport={w:0,h:0,sc:1},landing=null;
 function resumeBackground(){if(backgroundResumed)return;backgroundResumed=true;html.classList.add('engineering-notebook-revealing');window.dispatchEvent(new Event('engineering-notebook-resume'));}
@@ -668,15 +668,19 @@ function progressAtY(y,h){
 
 return {render,geometry,progressAtY,W,BH,TH};})();
 const sprite=document.createElement('canvas');sprite.width=74;sprite.height=112;
+let lastRocketFrame='';
 function rocketPaint(morph,flame){
+ const mode=document.documentElement.dataset.theme==='dark'?'dark':'light';
+ const key=morph>=.999?mode+'|'+Math.floor(current*7600/100):'';
+ if(key&&key===lastRocketFrame)return;lastRocketFrame=key;
  const g=actor.getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,82,300);
  // The original sheet's elevation is transferred without changing its geometry.
- g.save();g.translate(-19,-45);
+ if(morph<.999){g.save();g.translate(-19,-45);
  g.globalAlpha=1-morph;g.strokeStyle='#282828';g.lineCap='round';g.lineJoin='round';
  for(const o of rocketDrawing){g.lineWidth=o.w||.65;g.beginPath();if(o.type==='l'){g.moveTo(o.x,o.y);g.lineTo(o.X,o.Y);}else if(o.type==='e'){g.ellipse(o.x,o.y,o.rx,o.ry,0,0,Math.PI*2);}g.stroke();}
- g.restore();
+ g.restore();}
  // Exact original four-color pixel sprite from the portfolio's rocket renderer.
- const sg=sprite.getContext('2d');pixelRocket.render(sg,0,112,current*7600,document.documentElement.dataset.theme==='dark'?'dark':'light',Infinity,false,0);
+ const sg=sprite.getContext('2d');pixelRocket.render(sg,0,112,current*7600,mode,Infinity,false,0);
  g.save();g.globalAlpha=morph;g.imageSmoothingEnabled=false;
  g.drawImage(sprite,25,6,24,100,5,0,72,300);
  g.restore();
@@ -698,9 +702,21 @@ function flightPoint(p,w,h,sc){
  const H=mix(300*sc*sp,finalH,smooth(Math.min(1,p*1.6)));
  return{x,y,rotation,H,finalH,endY,tx};
 }
-function drawTrail(p,w,h,sc){
+function drawTrail(p,w,h,sc,pulse=null){
  const device=1,W=Math.round(w*device),H=Math.round(h*device);if(trail.width!==W||trail.height!==H){trail.width=W;trail.height=H}
- const g=trail.getContext('2d');g.setTransform(device,0,0,device,0,0);g.clearRect(0,0,w,h);if(p<=0||p>=1)return;
+ const g=trail.getContext('2d');g.setTransform(device,0,0,device,0,0);g.clearRect(0,0,w,h);
+ if(pulse&&pulse.progress>0&&pulse.progress<1){
+   // One canvas, a soft rim in three strokes; no extra full-screen animation layer.
+   const {x,y,radius,progress}=pulse,alpha=Math.sin(Math.PI*progress);
+   if(radius>1){
+     for(const [width,opacity,color] of [[28,.05,'59,130,246'],[12,.14,'59,130,246'],[3,.38,'160,220,255']]){
+       g.strokeStyle='rgba('+color+','+(alpha*opacity)+')';g.lineWidth=width;
+       g.beginPath();g.arc(x,y,radius,0,Math.PI*2);g.stroke();
+     }
+   }
+   return;
+ }
+ if(p<=0||p>=1)return;
  const alpha=Math.sin(Math.PI*p),span=Math.min(.30,p);g.lineCap='round';g.lineJoin='round';
  for(let i=0;i<16;i++){let a=p-span+span*i/16,b=p-span+span*(i+1)/16;let A=flightPoint(a,w,h,sc),B=flightPoint(b,w,h,sc),op=(i/16)*alpha;
  g.strokeStyle='rgba(59,130,246,'+(op*.38)+')';g.lineWidth=8*(i/16)+1;g.beginPath();g.moveTo(A.x-Math.sin(A.rotation*Math.PI/180)*A.H*.40,A.y+Math.cos(A.rotation*Math.PI/180)*A.H*.40);g.lineTo(B.x-Math.sin(B.rotation*Math.PI/180)*B.H*.40,B.y+Math.cos(B.rotation*Math.PI/180)*B.H*.40);g.stroke();
@@ -803,34 +819,50 @@ function drawPageCurl(p){
 
 function draw(t){
  current=t;const {w,h,sc}=viewport;if(!w||!h)return;
- const opening=1-Math.pow(1-clamp(t/.135),2.2),planDraw=smooth((t-.08)/.18),flipRaw=clamp((t-.325)/.125),flip=flipRaw*flipRaw*(3-2*flipRaw),drawing=smooth((t-.40)/.21),launch=clamp((t-.66)/.32),push=smooth((t-.70)/.28);
- if(!sceneGone){
- const spread=1+.18*smooth((t-.13)/.15),zoom=mix(spread,2.20,push),dx=-75*push*zoom;
- world.style.transform='translate(-50%, -50%) scale('+sc+') translateX('+dx+'px) scale('+zoom+')';
- book.style.left=mix(340,480,opening)+'px';book.style.transform='rotateZ('+mix(-7,0,opening)+'deg)';
- cover.style.transform='rotateY('+(-180*opening)+'deg)';turn.style.zIndex=opening>.99?'6':'4';turn.style.transform='rotateY('+(-180*flip)+'deg)';
- sourceFade=smooth((t-.66)/.045);rocketInk.style.opacity=String(1-sourceFade);renderOps(systems,v,planDraw);renderOps(review,j,smooth((t-.095)/.18));renderOps(left,a,drawing);renderOps(right,b,smooth((t-.415)/.205));drawPageCurl(flip);
- // Reveal the real homepage beneath the fixed notebook, never a simulated copy.
- if(t>=.69)resumeBackground();
- const reveal=smooth((t-.685)/.245);
- if(t>=.93){
-   // Remove paint participation permanently while the rocket completes its handoff.
-   sceneGone=true;scene.style.display='none';
- }else if(t>=.685){
-   // A monotonically moving diagonal reveal. Clip only the notebook, never the homepage.
-   const top=Math.min(100,mix(-16,108,reveal)),bottom=Math.min(100,mix(-8,116,reveal));
-   scene.style.clipPath='polygon('+top+'% 0, 100% 0, 100% 100%, '+bottom+'% 100%)';
+ const opening=1-Math.pow(1-clamp(t/.135),2.2),planDraw=smooth((t-.08)/.18),flipRaw=clamp((t-.325)/.125),flip=flipRaw*flipRaw*(3-2*flipRaw),drawing=smooth((t-.40)/.21),launch=clamp((t-.66)/.165);
+ // Camera and paper stay in place. Once the launch begins, only the rocket moves.
+ if(!sceneGone&&t<.71){
+   const spread=1+.18*smooth((t-.13)/.15);
+   world.style.transform='translate(-50%, -50%) scale('+sc+') scale('+spread+')';
+   book.style.left=mix(340,480,opening)+'px';book.style.transform='rotateZ('+mix(-7,0,opening)+'deg)';
+   cover.style.transform='rotateY('+(-180*opening)+'deg)';turn.style.zIndex=opening>.99?'6':'4';turn.style.transform='rotateY('+(-180*flip)+'deg)';
+   sourceFade=smooth((t-.66)/.045);rocketInk.style.opacity=String(1-sourceFade);
+   renderOps(systems,v,planDraw);renderOps(review,j,smooth((t-.095)/.18));renderOps(left,a,drawing);renderOps(right,b,smooth((t-.415)/.205));drawPageCurl(flip);
  }
+ if(!sheetsSettled&&t>=.71){
+   sheetsSettled=true;rocketInk.style.opacity='0';
+   renderOps(systems,v,1);renderOps(review,j,1);renderOps(left,a,1);renderOps(right,b,1);drawPageCurl(1);
+   const spread=1.18;world.style.transform='translate(-50%, -50%) scale('+sc+') scale('+spread+')';
+   book.style.left='480px';book.style.transform='rotateZ(0deg)';cover.style.transform='rotateY(-180deg)';turn.style.transform='rotateY(-180deg)';turn.style.zIndex='6';
  }
- if(t>=.67)resumeBackground();
  if(t<.66)return;
  const pos=flightPoint(launch,w,h,sc),height=pos.H,width=height*82/300;
  actor.style.width=width+'px';actor.style.height=height+'px';
  actor.style.transform='translate('+(pos.x-width/2)+'px,'+(pos.y-height/2)+'px) rotate('+pos.rotation+'deg)';
- actor.style.opacity=t<.66?'0':'1';
- if(t>=.66)rocketPaint(smooth((t-.67)/.12),Math.sin(Math.PI*launch));
- drawTrail(launch,w,h,sc);
+ actor.style.opacity='1';
+ rocketPaint(smooth((t-.67)/.12),Math.sin(Math.PI*launch));
+ // Allow the original homepage animations to start just before the rocket settles.
+ if(t>=.81)resumeBackground();
+ const reveal=clamp((t-.83)/.16);
+ let pulse=null;
+ if(!sceneGone&&t>=.83){
+   rocketInk.style.opacity='0';
+   const arrival=flightPoint(1,w,h,sc);
+   const radiusMax=Math.max(Math.hypot(arrival.x,arrival.y),Math.hypot(w-arrival.x,arrival.y),Math.hypot(arrival.x,h-arrival.y),Math.hypot(w-arrival.x,h-arrival.y))+30;
+   const radius=radiusMax*smooth(reveal);
+   // Inverse mask: a transparent circular opening reveals the REAL site beneath.
+   // Do not reset the mask: permanently remove the scene once the circle covers it.
+   if(reveal>=1){sceneGone=true;scene.style.display='none';}
+   else{
+     const mask='radial-gradient(circle at '+arrival.x+'px '+arrival.y+'px, transparent '+Math.max(0,radius-14)+'px, #000 '+(radius+14)+'px)';
+     if(typeof CSS!=='undefined'&&!CSS.supports('mask-image',mask)&&!CSS.supports('-webkit-mask-image',mask))scene.style.opacity=String(1-smooth(reveal));
+     else{scene.style.maskImage=mask;scene.style.webkitMaskImage=mask;}
+     pulse={x:arrival.x,y:arrival.y,radius,progress:reveal};
+   }
+ }
+ drawTrail(launch,w,h,sc,pulse);
 }
+
 try{
  // Temporary overlay is removed before any homepage interaction; permanent DOM order is unchanged.
  document.body.appendChild(root);
