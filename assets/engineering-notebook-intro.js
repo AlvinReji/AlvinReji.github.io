@@ -13,11 +13,11 @@ const seenKey='alvin-engineering-notebook-v1';
 try{if(sessionStorage.getItem(seenKey)){releasePending();return;}}catch(_){}
 if(!document.body||document.getElementById('engineering-notebook-intro')){releasePending();return;}
 const portraitPhone=matchMedia('(max-width: 768px) and (orientation: portrait)').matches;
-// Silent on mobile and touch-only tablets, including phones in landscape.
-const silentIntro=portraitPhone||matchMedia('(max-width: 768px)').matches||matchMedia('(hover: none) and (pointer: coarse)').matches;
+// Use the touch-optimized renderer on mobile and touch-only tablets, independent of audio.
+const touchRenderer=portraitPhone||matchMedia('(max-width: 768px)').matches||matchMedia('(hover: none) and (pointer: coarse)').matches;
 const root=document.createElement('div');
 root.id='engineering-notebook-intro';
-if(silentIntro)root.classList.add('nb-touch-render');
+if(touchRenderer)root.classList.add('nb-touch-render');
 root.setAttribute('tabindex','-1');root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Engineering notebook introduction');
 root.setAttribute('data-analytics-private','');
 root.innerHTML=`<div class="nb-screen" aria-hidden="true"><div class="nb-scene"><div class="nb-world">
@@ -55,8 +55,8 @@ root.innerHTML=`<div class="nb-screen" aria-hidden="true"><div class="nb-scene">
 <canvas class="nb-flight-trail" aria-hidden="true"></canvas>
 <canvas class="nb-rocket-actor" width="164" height="600" aria-hidden="true"></canvas>
 </div>
-${silentIntro?'':'<audio class="nb-cinematic-audio" preload="auto" src="assets/engineering-notebook-intro-hold.mp3?v=8"></audio>'}
-<div class="nb-controls">${silentIntro?'':'<button type="button" class="nb-sound" aria-pressed="true" aria-label="Mute introduction sound" title="Mute sound"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><g class="nb-sound-waves"><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></g><path class="nb-muted-mark" d="m16 9 5 6m0-6-5 6"/></svg></button>'}<button type="button" class="nb-skip" aria-label="Skip introduction" title="Skip intro"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M6 4.5v15l12-7.5z" fill="currentColor"/><path d="M20 5v14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>`;
+<audio class="nb-cinematic-audio" preload="auto" src="assets/engineering-notebook-intro-hold.mp3?v=8"></audio>
+<div class="nb-controls"><button type="button" class="nb-sound" aria-pressed="true" aria-label="Mute introduction sound" title="Mute sound"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><g class="nb-sound-waves"><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></g><path class="nb-muted-mark" d="m16 9 5 6m0-6-5 6"/></svg></button><button type="button" class="nb-skip" aria-label="Skip introduction" title="Skip intro"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M6 4.5v15l12-7.5z" fill="currentColor"/><path d="M20 5v14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>`;
 const $=s=>root.querySelector(s);
 const screen=$('.nb-screen'),scene=$('.nb-scene'),world=$('.nb-world'),book=$('.nb-book'),cover=$('.nb-cover'),
  turn=$('.nb-turn'),systems=$('.nb-systems'),review=$('.nb-review'),left=$('.nb-satellite'),right=$('.nb-airfoil'),
@@ -66,12 +66,12 @@ const coverFront=$('.nb-front'),coverBack=$('.nb-back'),turnFront=$('.nb-turn-fr
 // Hold a fully painted closed notebook before the existing page-turn timeline.
 // One shared notebook timeline on every device. Preserve the longer portrait cover hold.
 const dur=7600,coverHold=portraitPhone?1300:500,totalDur=dur+coverHold,audioRate=1;
-// Desktop retains the existing soundtrack; mobile never creates or fetches an audio element.
-const audioLead=2,audioOffset=silentIntro?0:audioLead-coverHold/1000,audioEnd=audioLead+7.6;
+// Align soundtrack onset to the shared opening animation, including the longer mobile cover hold.
+const audioLead=2,audioOffset=audioLead-coverHold/1000,audioEnd=audioLead+7.6;
 function expectedAudioTime(now=performance.now()){
  return Math.min(audioEnd,audioOffset+(started!==null?Math.max(0,(now-started)/1000):0));
 }
-let current=0,sourceFade=0,raf=0,watchdog=0,started=null,firstPaint=false,ended=false,soundEnabled=!silentIntro,soundAttempt=0,autoplayBlocked=false,backgroundResumed=false,sceneGone=false,sheetsSettled=false;
+let current=0,sourceFade=0,raf=0,watchdog=0,started=null,firstPaint=false,ended=false,soundEnabled=true,soundAttempt=0,autoplayBlocked=false,backgroundResumed=false,sceneGone=false,sheetsSettled=false;
 const priorFocus=document.activeElement,changedInert=[];let bodyObserver=null;
 let viewport={w:0,h:0,sc:1},landing=null;
 function resumeBackground(){if(backgroundResumed)return;backgroundResumed=true;html.classList.add('engineering-notebook-revealing');window.dispatchEvent(new Event('engineering-notebook-resume'));}
@@ -93,22 +93,28 @@ function keyHandler(e){
  if(['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' '].includes(e.key)&&!(e.key===' '&&root.contains(e.target)&&e.target instanceof HTMLButtonElement))e.preventDefault();
 }
 function updateSound(on,blocked=false){
- if(silentIntro||!cinematicAudio||!soundToggle)return;
+ if(!cinematicAudio||!soundToggle)return;
  soundEnabled=on;autoplayBlocked=blocked;cinematicAudio.muted=!on;
- soundToggle.setAttribute('aria-pressed',String(on));soundToggle.setAttribute('data-blocked',String(blocked));
- const label=blocked?'Start sound (browser requires a click)':on?'Mute introduction sound':'Enable introduction sound';
- soundToggle.setAttribute('aria-label',label);soundToggle.title=blocked?'Click to play sound':on?'Mute sound':'Enable sound';
+ soundToggle.setAttribute('aria-pressed',String(on&&!blocked));soundToggle.setAttribute('data-blocked',String(blocked));
+ const label=blocked?'Start sound (browser requires interaction)':on?'Mute introduction sound':'Enable introduction sound';
+ soundToggle.setAttribute('aria-label',label);soundToggle.title=blocked?'Tap to play sound':on?'Mute sound':'Enable sound';
 }
+function syncSound(){
+ if(ended||!soundEnabled||autoplayBlocked||!cinematicAudio||started===null)return;
+ const now=expectedAudioTime();
+ try{if(Math.abs(cinematicAudio.currentTime-now)>.22)cinematicAudio.currentTime=now;}catch(_){}
+}
+cinematicAudio?.addEventListener('loadedmetadata',syncSound);
+cinematicAudio?.addEventListener('playing',syncSound);
 function enableSound(){
- if(ended||silentIntro||!cinematicAudio||!soundToggle)return;const attempt=++soundAttempt;updateSound(true,false);
+ if(ended||!cinematicAudio||!soundToggle)return;const attempt=++soundAttempt;updateSound(true,false);
  const elapsed=expectedAudioTime();
  try{cinematicAudio.playbackRate=audioRate;}catch(_){}
  try{cinematicAudio.currentTime=Math.min(audioEnd,elapsed);}catch(_){}
  let promise;try{promise=cinematicAudio.play()}catch(_){updateSound(true,true);return;}
  Promise.resolve(promise).then(()=>{
    if(ended||attempt!==soundAttempt){if(ended||!soundEnabled)cinematicAudio.pause();return;}
-   const now=expectedAudioTime();
-   try{if(Math.abs(cinematicAudio.currentTime-now)>.18)cinematicAudio.currentTime=Math.min(audioEnd,now)}catch(_){}
+   syncSound();
    updateSound(true,false);
  }).catch(()=>{if(!ended&&attempt===soundAttempt)updateSound(true,true);});
 }
@@ -119,7 +125,7 @@ soundToggle?.addEventListener('click',()=>{
 // A genuine click anywhere in the intro unlocks sound if the browser blocked autoplay.
 // Never pause the visuals waiting for sound permission.
 skipToggle.addEventListener('click',finish);
-root.addEventListener('click',e=>{if(!silentIntro&&!ended&&autoplayBlocked&&soundEnabled&&soundToggle&&!soundToggle.contains(e.target)&&!skipToggle.contains(e.target))enableSound();});
+root.addEventListener('click',e=>{if(!ended&&autoplayBlocked&&soundEnabled&&soundToggle&&!soundToggle.contains(e.target)&&!skipToggle.contains(e.target))enableSound();});
 root.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
 root.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 const clamp=x=>Math.max(0,Math.min(1,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t;
@@ -623,8 +629,8 @@ function flightPoint(p,w,h,sc){
  const realRail=document.getElementById('chopstick-rocket'),r=realRail?.getBoundingClientRect();
  const usable=r&&r.width>0&&!realRail.classList.contains('is-unavailable');
  const fallbackWidth=w<=480?36:w<=900?46:60;
- const scale=usable?r.width/74:silentIntro?fallbackWidth/74:Math.min(1,w/960)*.6;
- landing={tx:usable?r.left+r.width/2:silentIntro?w-fallbackWidth/2-1:w-26*scale-6,finalH:100*scale,endY:(usable?r.top:silentIntro?78:70)+56*scale};
+ const scale=usable?r.width/74:touchRenderer?fallbackWidth/74:Math.min(1,w/960)*.6;
+ landing={tx:usable?r.left+r.width/2:touchRenderer?w-fallbackWidth/2-1:w-26*scale-6,finalH:100*scale,endY:(usable?r.top:touchRenderer?78:70)+56*scale};
  }
  const {tx,finalH,endY}=landing;
  // Upright departure, long shallow arc, and an upright soft arrival.
@@ -672,7 +678,7 @@ function updateSheetFace(tex,drawing,title){
  g.strokeStyle='#a4a4a4';g.lineWidth=.5;g.beginPath();g.moveTo(17,33);g.lineTo(263,33);g.stroke();
  g.strokeStyle='#adadab';g.strokeRect(.25,.25,279.5,379.5);
 }
-const STRIPS=silentIntro?10:16,ROWS=2,PAGE_W=280,PAGE_H=380;
+const STRIPS=touchRenderer?10:16,ROWS=2,PAGE_W=280,PAGE_H=380;
 // A continuous inextensible paper surface: integrate the local bending
 // angle across the sheet instead of rotating an entire rigid plane.
 function curlMesh(p){
@@ -720,7 +726,7 @@ function drawPageCurl(p){
  // Update the deformed mesh at up to 30 fps; all camera transforms remain RAF-driven.
  const frame=Math.floor(current*dur/(viewport.w<700?33:16.5));if(frame===lastCurl)return;lastCurl=frame;
  if(!curlFront.ready){updateSheetFace(curlFront,review,'DESIGN & VERIFICATION');curlFront.ready=true;}
- if(!silentIntro||!curlBack.ready){
+ if(!touchRenderer||!curlBack.ready){
    updateSheetFace(curlBack,left,'AEROSPACE SYSTEMS');
    if(rocketInk)curlBack.getContext('2d').drawImage(rocketInk,0,0,280,380);
    curlBack.ready=true;
@@ -784,16 +790,16 @@ function draw(t){
    const spread=1+.18*smooth((t-.13)/.15);
    world.style.transform='translate(-50%, -50%) scale('+sc+') scale('+spread+')';
    book.style.left=mix(340,480,opening)+'px';book.style.transform='rotateZ('+mix(-7,0,opening)+'deg)';
-   if(silentIntro){placeMobileFaces(opening,flip);turn.style.zIndex=flip>=.999?'6':'4';}
+   if(touchRenderer){placeMobileFaces(opening,flip);turn.style.zIndex=flip>=.999?'6':'4';}
    else{cover.style.transform='rotateY('+(-180*opening)+'deg)';turn.style.zIndex=opening>.99?'6':'4';turn.style.transform='rotateY('+(-180*flip)+'deg)';}
    sourceFade=smooth((t-.66)/.045);rocketInk.style.opacity=String(1-sourceFade);
-   if(!silentIntro){renderOps(systems,v,planDraw);renderOps(review,j,smooth((t-.095)/.18));renderOps(left,a,drawing);renderOps(right,b,smooth((t-.415)/.205));}drawPageCurl(flip);
+   if(!touchRenderer){renderOps(systems,v,planDraw);renderOps(review,j,smooth((t-.095)/.18));renderOps(left,a,drawing);renderOps(right,b,smooth((t-.415)/.205));}drawPageCurl(flip);
  }
  if(!sheetsSettled&&t>=.71){
    sheetsSettled=true;rocketInk.style.opacity='0';
    renderOps(systems,v,1);renderOps(review,j,1);renderOps(left,a,1);renderOps(right,b,1);drawPageCurl(1);
    const spread=1.18;world.style.transform='translate(-50%, -50%) scale('+sc+') scale('+spread+')';
-   book.style.left='480px';book.style.transform='rotateZ(0deg)';if(silentIntro)placeMobileFaces(1,1);else{cover.style.transform='rotateY(-180deg)';turn.style.transform='rotateY(-180deg)';}turn.style.zIndex='6';
+   book.style.left='480px';book.style.transform='rotateZ(0deg)';if(touchRenderer)placeMobileFaces(1,1);else{cover.style.transform='rotateY(-180deg)';turn.style.transform='rotateY(-180deg)';}turn.style.zIndex='6';
  }
  if(t<.66)return;
  const pos=flightPoint(launch,w,h,sc),height=pos.H,width=height*82/300;
@@ -846,7 +852,7 @@ try{
   if(ended)return;
   try{
    if(!firstPaint){firstPaint=true;draw(0);raf=requestAnimationFrame(frame);return;}
-   if(silentIntro&&prepIndex<mobilePrep.length){mobilePrep[prepIndex++]();raf=requestAnimationFrame(frame);return;}
+   if(touchRenderer&&prepIndex<mobilePrep.length){mobilePrep[prepIndex++]();raf=requestAnimationFrame(frame);return;}
    if(started===null){
     started=now;clearTimeout(watchdog);watchdog=setTimeout(finish,totalDur+1500);
     if(soundEnabled)enableSound();
