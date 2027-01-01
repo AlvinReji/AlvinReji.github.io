@@ -55,8 +55,8 @@ root.innerHTML=`<div class="nb-screen" aria-hidden="true"><div class="nb-scene">
 <canvas class="nb-flight-trail" aria-hidden="true"></canvas>
 <canvas class="nb-rocket-actor" width="164" height="600" aria-hidden="true"></canvas>
 </div>
-<audio class="nb-cinematic-audio" preload="auto" src="assets/engineering-notebook-intro-hold.mp3?v=8"></audio>
-<div class="nb-controls"><button type="button" class="nb-sound" aria-pressed="true" aria-label="Mute introduction sound" title="Mute sound"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><g class="nb-sound-waves"><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></g><path class="nb-muted-mark" d="m16 9 5 6m0-6-5 6"/></svg></button><button type="button" class="nb-skip" aria-label="Skip introduction" title="Skip intro"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M6 4.5v15l12-7.5z" fill="currentColor"/><path d="M20 5v14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>`;
+${touchRenderer?'':'<audio class="nb-cinematic-audio" preload="auto" src="assets/engineering-notebook-intro-hold.mp3?v=8"></audio>'}
+<div class="nb-controls">${touchRenderer?'':'<button type="button" class="nb-sound" aria-pressed="true" aria-label="Mute introduction sound" title="Mute sound"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><g class="nb-sound-waves"><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></g><path class="nb-muted-mark" d="m16 9 5 6m0-6-5 6"/></svg></button>'}<button type="button" class="nb-skip" aria-label="Skip introduction" title="Skip intro"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M6 4.5v15l12-7.5z" fill="currentColor"/><path d="M20 5v14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>`;
 const $=s=>root.querySelector(s);
 const screen=$('.nb-screen'),scene=$('.nb-scene'),world=$('.nb-world'),book=$('.nb-book'),cover=$('.nb-cover'),
  turn=$('.nb-turn'),systems=$('.nb-systems'),review=$('.nb-review'),left=$('.nb-satellite'),right=$('.nb-airfoil'),
@@ -64,14 +64,16 @@ const screen=$('.nb-screen'),scene=$('.nb-scene'),world=$('.nb-world'),book=$('.
  soundToggle=$('.nb-sound'),skipToggle=$('.nb-skip'),rocketInk=$('.nb-rocket-ink');
 const coverFront=$('.nb-front'),coverBack=$('.nb-back'),turnFront=$('.nb-turn-front'),turnBack=$('.nb-turn-back');
 // Hold a fully painted closed notebook before the existing page-turn timeline.
-// One shared notebook timeline on every device. Preserve the longer portrait cover hold.
-const dur=7600,coverHold=portraitPhone?1300:500,totalDur=dur+coverHold,audioRate=1;
-// Align soundtrack onset to the shared opening animation, including the longer mobile cover hold.
+// The same notebook choreography on mobile, with a little extra drawing time.
+const dur=touchRenderer?9200:7600,coverHold=portraitPhone?1300:500,totalDur=dur+coverHold,audioRate=1;
+const watchdogAllowance=touchRenderer?4500:1500;
+let mobileElapsed=0,mobileLastFrame=null;
+// Desktop soundtrack timing is unchanged; mobile has no audio element.
 const audioLead=2,audioOffset=audioLead-coverHold/1000,audioEnd=audioLead+7.6;
 function expectedAudioTime(now=performance.now()){
  return Math.min(audioEnd,audioOffset+(started!==null?Math.max(0,(now-started)/1000):0));
 }
-let current=0,sourceFade=0,raf=0,watchdog=0,started=null,firstPaint=false,ended=false,soundEnabled=true,soundAttempt=0,autoplayBlocked=false,backgroundResumed=false,sceneGone=false,sheetsSettled=false;
+let current=0,sourceFade=0,raf=0,watchdog=0,started=null,firstPaint=false,ended=false,soundEnabled=!touchRenderer,soundAttempt=0,autoplayBlocked=false,backgroundResumed=false,sceneGone=false,sheetsSettled=false;
 const priorFocus=document.activeElement,changedInert=[];let bodyObserver=null;
 let viewport={w:0,h:0,sc:1},landing=null;
 function resumeBackground(){if(backgroundResumed)return;backgroundResumed=true;html.classList.add('engineering-notebook-revealing');window.dispatchEvent(new Event('engineering-notebook-resume'));}
@@ -759,17 +761,6 @@ function drawPageCurl(p){
  for(let iy=0;iy<=ROWS;iy++){const q=mesh[iy][STRIPS];if(iy===0)g.moveTo(q.x,q.y);else g.lineTo(q.x,q.y);}g.stroke();g.restore();
 }
 
-// Paint each page and cache its curl textures while the cover is still closed.
-// On mobile Safari, flat 2D layers avoid intermittent disappearing backfaces.
-const mobilePrep=[
- ()=>renderOps(systems,v,1),
- ()=>renderOps(review,j,1),
- ()=>renderOps(left,a,1),
- ()=>renderOps(right,b,1),
- ()=>{updateSheetFace(curlFront,review,'DESIGN & VERIFICATION');curlFront.ready=true;},
- ()=>{updateSheetFace(curlBack,left,'AEROSPACE SYSTEMS',.38);const g=curlBack.getContext('2d');g.globalAlpha=.38;g.drawImage(rocketInk,0,0,280,380);g.globalAlpha=1;curlBack.ready=true;}
-];
-let prepIndex=0;
 function placeMobileFaces(opening,flip){
  const x=Math.cos(opening*Math.PI),bend=Math.sin(Math.PI*opening);
  coverFront.style.visibility=opening<.5?'visible':'hidden';
@@ -781,26 +772,21 @@ function placeMobileFaces(opening,flip){
  turnFront.style.visibility=flip<=.001?'visible':'hidden';
  turnBack.style.visibility=flip>=.999?'visible':'hidden';
 }
-// Darken prepainted ink through a lightweight gradient: no Canvas2D replay
-// or drawing texture allocation while the cover/page is moving on mobile.
-function mobileInk(t,planDraw,sourceFade){
- const inkPass=(canvas,p)=>{
-  p=clamp(p);
-  // Keep the whole technical sketch faintly visible rather than hiding
-  // its lower half. A soft advancing edge darkens the completed ink.
-  if(p>=.999){canvas.style.maskImage='none';canvas.style.webkitMaskImage='none';canvas.style.opacity='1';return;}
-  const edge=(p*100).toFixed(1),soft=Math.min(100,p*100+6).toFixed(1);
-  const value='linear-gradient(to bottom,#000 '+edge+'%,rgba(0,0,0,.35) '+soft+'%,rgba(0,0,0,.35) 100%)';
-  if(typeof CSS!=='undefined'&&(CSS.supports('mask-image',value)||CSS.supports('-webkit-mask-image',value))){
-   canvas.style.maskImage=value;canvas.style.webkitMaskImage=value;canvas.style.opacity='1';
-  }else canvas.style.opacity=String(.35+.65*p);
- };
- inkPass(systems,.14+.86*planDraw);
- inkPass(review,.14+.86*smooth((t-.095)/.18));
- inkPass(right,.18+.82*smooth((t-.415)/.205));
- const ink=.38+.62*smooth((t-.45)/.17);
- left.style.opacity=String(ink);
- rocketInk.style.opacity=String(ink*(1-sourceFade));
+// Mobile writes the very same technical ink strokes, rather than fading in
+// completed artwork. Start a few strokes before each page becomes visible.
+function mobileWrite(t){
+ renderOps(systems,v,.04+.96*smooth((t-.025)/.255));
+ renderOps(review,j,.04+.96*smooth((t-.035)/.245));
+ // The reverse of the flipping paper has its initial sketch already drawn.
+ // Hold that sketch during the curl, then continue writing once it lands.
+ renderOps(left,a,.14*smooth((t-.26)/.055)+.86*smooth((t-.45)/.19));
+ renderOps(right,b,smooth((t-.25)/.38));
+ // Cache both exact page textures ahead of the curl; no regeneration per frame.
+ if(t>=.315&&!curlFront.ready){
+  updateSheetFace(curlFront,review,'DESIGN & VERIFICATION');curlFront.ready=true;
+  updateSheetFace(curlBack,left,'AEROSPACE SYSTEMS');
+  curlBack.getContext('2d').drawImage(rocketInk,0,0,280,380);curlBack.ready=true;
+ }
 }
 // Shared desktop notebook spread, proportionally fitted on every viewport.
 function draw(t){
@@ -814,10 +800,10 @@ function draw(t){
    if(touchRenderer){placeMobileFaces(opening,flip);turn.style.zIndex=flip>=.999?'6':'4';}
    else{cover.style.transform='rotateY('+(-180*opening)+'deg)';turn.style.zIndex=opening>.99?'6':'4';turn.style.transform='rotateY('+(-180*flip)+'deg)';}
    sourceFade=smooth((t-.66)/.045);rocketInk.style.opacity=String(1-sourceFade);
-   if(touchRenderer)mobileInk(t,planDraw,sourceFade);else{renderOps(systems,v,planDraw);renderOps(review,j,smooth((t-.095)/.18));renderOps(left,a,drawing);renderOps(right,b,smooth((t-.415)/.205));}drawPageCurl(flip);
+   if(touchRenderer)mobileWrite(t);else{renderOps(systems,v,planDraw);renderOps(review,j,smooth((t-.095)/.18));renderOps(left,a,drawing);renderOps(right,b,smooth((t-.415)/.205));}drawPageCurl(flip);
  }
  if(!sheetsSettled&&t>=.71){
-   sheetsSettled=true;if(touchRenderer)mobileInk(1,1,1);rocketInk.style.opacity='0';
+   sheetsSettled=true;rocketInk.style.opacity='0';
    renderOps(systems,v,1);renderOps(review,j,1);renderOps(left,a,1);renderOps(right,b,1);drawPageCurl(1);
    const spread=1.18;world.style.transform='translate(-50%, -50%) scale('+sc+') scale('+spread+')';
    book.style.left='480px';book.style.transform='rotateZ(0deg)';if(touchRenderer)placeMobileFaces(1,1);else{cover.style.transform='rotateY(-180deg)';turn.style.transform='rotateY(-180deg)';}turn.style.zIndex='6';
@@ -866,7 +852,7 @@ try{
  document.addEventListener('keydown',keyHandler,true);window.addEventListener('pagehide',finish,{once:true});reduced.addEventListener?.('change',preferenceChanged);forced.addEventListener?.('change',preferenceChanged);
  try{sessionStorage.setItem(seenKey,'1');}catch(_){}
  measure();if(viewport.w>=1400&&window.devicePixelRatio>=2){for(const c of [systems,review,left,right,rocketInk]){c.width=840;c.height=1140;}}window.addEventListener('resize',measure,{passive:true});draw(0);releasePending();root.focus({preventScroll:true});
- watchdog=setTimeout(finish,totalDur+1500);
+ watchdog=setTimeout(finish,totalDur+watchdogAllowance);
  // Allow the first painted cover to reach the display before starting its hold.
  // This prevents a slow parser/first frame from consuming the closed-cover phase.
  function frame(now){
@@ -874,21 +860,21 @@ try{
   try{
    if(!firstPaint){firstPaint=true;draw(0);raf=requestAnimationFrame(frame);return;}
    if(started===null){
-    started=now;clearTimeout(watchdog);watchdog=setTimeout(finish,totalDur+1500);
+    started=now;clearTimeout(watchdog);watchdog=setTimeout(finish,totalDur+watchdogAllowance);
     if(soundEnabled)enableSound();
    }
-   if(touchRenderer&&prepIndex<mobilePrep.length){
-    // Run work during the already-visible cover hold; batch only within a
-    // small per-frame time budget, then yield so the browser can paint.
-    const budgetStart=performance.now();
-    do{mobilePrep[prepIndex++]();}while(prepIndex<mobilePrep.length&&performance.now()-budgetStart<5);
-    const done=performance.now();
-    if(prepIndex===mobilePrep.length&&done-started>coverHold){
-     started=done-coverHold;syncSound();clearTimeout(watchdog);watchdog=setTimeout(finish,totalDur+1500);
-    }
-    raf=requestAnimationFrame(frame);return;
+   // Keep the mobile clock moving at a steady pace. On a missed frame,
+   // cap the step instead of jumping over writing or page-turn frames.
+   let elapsed=now-started;
+   if(touchRenderer){
+    if(mobileLastFrame===null)mobileLastFrame=now;
+    if(mobileElapsed<coverHold){
+     const wall=now-started;
+     mobileElapsed=wall<coverHold?wall:coverHold+Math.min(80,wall-coverHold);
+    }else mobileElapsed+=Math.min(80,Math.max(0,now-mobileLastFrame));
+    mobileLastFrame=now;elapsed=mobileElapsed;
    }
-   const t=clamp((now-started-coverHold)/dur);
+   const t=clamp((elapsed-coverHold)/dur);
    draw(t);
    if(t<1)raf=requestAnimationFrame(frame);else finish();
   }catch(err){console.warn('Notebook intro skipped:',err);finish();}
