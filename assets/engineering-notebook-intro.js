@@ -65,7 +65,7 @@ const screen=$('.nb-screen'),scene=$('.nb-scene'),world=$('.nb-world'),book=$('.
 const coverFront=$('.nb-front'),coverBack=$('.nb-back'),turnFront=$('.nb-turn-front'),turnBack=$('.nb-turn-back');
 // Hold a fully painted closed notebook before the existing page-turn timeline.
 // The same notebook choreography on mobile, with a little extra drawing time.
-const dur=touchRenderer?9200:7600,coverHold=portraitPhone?1300:500,totalDur=dur+coverHold,audioRate=1;
+const dur=touchRenderer?9200:7600,coverHold=portraitPhone?800:500,totalDur=dur+coverHold,audioRate=1;
 const watchdogAllowance=touchRenderer?4500:1500;
 let mobileElapsed=0,mobileLastFrame=null;
 // Desktop soundtrack timing is unchanged; mobile has no audio element.
